@@ -34,6 +34,8 @@ pub fn validateBlockExpression(
 
     defer sema.block_expr_stack.shrinkRetainingCapacity(idx);
     const body = try sema.validateScopedStatement(allocator, &b.body) orelse return null;
+
+    var poisoned = false;
     if (!cf.listNever(body.typed_stmts)) {
         try sema.reportError(allocator, .{
             .span = b.label.span,
@@ -42,17 +44,16 @@ pub fn validateBlockExpression(
                 .{ .note = .{ .message = "not all control-flow paths yield a value" } },
             }),
         });
-        return null;
+        poisoned = true;
     }
 
     const ctx = sema.block_expr_stack.items[idx];
-
-    const result_type = expected_type orelse ctx.result_type orelse {
+    const result_type: tt.SemaType = if (poisoned) .err else expected_type orelse ctx.result_type orelse blk: {
         try sema.reportError(allocator, .{
             .span = b.label.span,
             .kind = .BlockExprNeverPropagate,
         });
-        return null;
+        break :blk .err;
     };
 
     return .{

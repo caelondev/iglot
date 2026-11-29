@@ -26,6 +26,7 @@ const validateCallExpr = @import("expressions/validate_call_expr.zig").validateC
 const validateBreakExpression = @import("expressions/validate_break_expr.zig").validateBreakExpression;
 const validateContinueExpression = @import("expressions/validate_continue_expr.zig").validateContinueExpression;
 const validateBlockExpression = @import("expressions/validate_block_expr.zig").validateBlockExpression;
+const validatePropExpression = @import("expressions/validate_prop_expr.zig").validatePropExpression;
 
 const validateFunctionDeclaration = @import("statements/validate_function_declaration.zig").validateFunctionDeclaration;
 const validateVariableDeclaration = @import("statements/validate_variable_declaration_expr.zig").validateVariableDeclaration;
@@ -484,7 +485,19 @@ pub const IglotSemanticAnalyzer = struct {
 
                 break :blk node;
             },
-            .prop_expr => unreachable,
+            .prop_expr => |*p| blk: {
+                const p_expr = try validatePropExpression(self, allocator, p) orelse return null;
+                const node = try allocator.create(typed_ast.TypedExpr);
+                node.* = .{
+                    .span = span,
+                    .sem_type = if (expected_type) |e| e else .noreturn,
+                    .kind = .{
+                        .prop_expr = p_expr,
+                    },
+                };
+
+                break :blk node;
+            },
         };
     }
 

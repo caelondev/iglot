@@ -111,6 +111,7 @@ pub const IglotDiagnostic = struct {
         DuplicateBlockLabel: struct { name: []const u8 },
         UndefinedBlockLabel: struct { name: []const u8 },
         BlockExprFallsThrough,
+        IllegalPropagation,
 
         pub fn toMessage(self: Kind, writer: *std.Io.Writer) !void {
             switch (self) {
@@ -205,6 +206,7 @@ pub const IglotDiagnostic = struct {
                 .DuplicateBlockLabel => |d| try writer.print("block label \"{s}\" is already in use by an enclosing block", .{d.name}),
                 .UndefinedBlockLabel => |u| try writer.print("cannot resolve block label \"{s}\"", .{u.name}),
                 .BlockExprFallsThrough => try writer.writeAll("block expression can reach its end without yielding a value"),
+                .IllegalPropagation => try writer.writeAll("cannot propagate a value outside a block expression"),
             }
         }
     };
