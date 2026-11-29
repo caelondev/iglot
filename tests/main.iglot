@@ -2,7 +2,18 @@ module main;
 
 fn main() void: {
   loop: {
-    x ::= continue;
-    println#({ "unreachable" });
+    inp ::= prompt#("give me a non-zero number: ");
+    value ::= process_number({inp}) or_else continue;
+    println({ "i got:", value });
+    break;
   }
+}
+
+fn process_number(str :: string) ?double: {
+  return |blk|: {
+    value ::= parse_to_double#(str) or_else return null;
+    if value == 0: return null;
+
+    prop |blk| value;
+  };
 }

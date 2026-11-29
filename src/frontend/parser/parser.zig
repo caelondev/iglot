@@ -94,6 +94,14 @@ pub const nud_exprs = [_]NullDenotedExpr{
         .token_kind = .@"return",
         .callback = @import("nud/return_expression.zig").parseReturnExpression,
     },
+    .{
+        .token_kind = .pipe,
+        .callback = @import("nud/block_expression.zig").parseBlockExpression,
+    },
+    .{
+        .token_kind = .prop,
+        .callback = @import("nud/prop_expression.zig").parsePropExpression,
+    },
 };
 
 pub const led_exprs = [_]LeftDenotedExpr{

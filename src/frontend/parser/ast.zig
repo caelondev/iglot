@@ -136,6 +136,8 @@ pub const Expression = struct {
         break_expr: BreakExpression,
         continue_expr: ContinueExpression,
         return_expr: ReturnExpression,
+        block_expr: BlockExpression,
+        prop_expr: PropagateExpression,
     };
 };
 
@@ -260,6 +262,18 @@ pub const BreakExpression = struct {
 };
 
 pub const ContinueExpression = struct {
+    span: tokens.Span,
+};
+
+pub const PropagateExpression = struct {
+    label: IdentifierExpression,
+    value: *Expression,
+    span: tokens.Span,
+};
+
+pub const BlockExpression = struct {
+    label: IdentifierExpression,
+    body: ScopedStatement,
     span: tokens.Span,
 };
 

@@ -49,6 +49,7 @@ pub const TokenKind = enum {
     bang,
     question,
     hashtag,
+    pipe,
     at,
 
     less,
@@ -84,6 +85,7 @@ pub const TokenKind = enum {
     @"struct",
     @"switch",
     @"continue",
+    prop,
     or_else,
     module,
     loop,
@@ -185,6 +187,7 @@ pub const keywords: std.StaticStringMap(TokenKind) = .initComptime(.{
     .{ "switch", .@"switch" },
     .{ "continue", .@"continue" },
     .{ "fin", .final },
+    .{ "prop", .prop },
     .{ "import", .import },
     .{ "module", .module },
     .{ "or_else", .or_else },

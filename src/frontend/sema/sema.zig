@@ -461,6 +461,7 @@ pub const IglotSemanticAnalyzer = struct {
                 };
                 break :blk node;
             },
+            .block_expr, .prop_expr => unreachable,
         };
     }
 
@@ -683,6 +684,8 @@ pub const IglotSemanticAnalyzer = struct {
             .break_expr,
             .return_expr,
             .continue_expr,
+            .prop_expr,
+            .block_expr,
             => null,
         };
     }
