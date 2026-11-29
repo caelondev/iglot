@@ -1,19 +1,9 @@
 module main;
 
 fn main() void: {
-  loop: {
-    inp ::= prompt#("give me a non-zero number: ");
-    value ::= process_number({inp}) or_else continue;
-    println({ "i got:", value });
-    break;
-  }
 }
 
-fn process_number(str :: string) ?double: {
-  return |blk|: {
-    value ::= parse_to_double#(str) or_else return null;
-    if value == 0: return null;
-
-    prop |blk| value;
-  };
+fn num() int: {
+  val :: ?int = null;
+  x ::= val or_else return 0;
 }

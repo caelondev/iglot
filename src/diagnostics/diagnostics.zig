@@ -107,6 +107,10 @@ pub const IglotDiagnostic = struct {
         NamespaceAsValue: struct { name: []const u8 },
         OrElseNotNullable: struct { found: SemaType },
         NotAModule: struct { name: []const u8 },
+        BlockExprNeverPropagate,
+        DuplicateBlockLabel: struct { name: []const u8 },
+        UndefinedBlockLabel: struct { name: []const u8 },
+        BlockExprFallsThrough,
 
         pub fn toMessage(self: Kind, writer: *std.Io.Writer) !void {
             switch (self) {
@@ -197,6 +201,10 @@ pub const IglotDiagnostic = struct {
                 .NamespaceAsValue => |n| try writer.print("module \"{s}\" cannot be used as a value", .{n.name}),
                 .OrElseNotNullable => |o| try writer.print("left side of 'or_else' must be nullable, found '{f}'", .{o.found}),
                 .NotAModule => |n| try writer.print("\"{s}\" is not an imported module", .{n.name}),
+                .BlockExprNeverPropagate => try writer.writeAll("block expression never yields a value"),
+                .DuplicateBlockLabel => |d| try writer.print("block label \"{s}\" is already in use by an enclosing block", .{d.name}),
+                .UndefinedBlockLabel => |u| try writer.print("cannot resolve block label \"{s}\"", .{u.name}),
+                .BlockExprFallsThrough => try writer.writeAll("block expression can reach its end without yielding a value"),
             }
         }
     };

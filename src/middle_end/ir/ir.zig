@@ -241,6 +241,7 @@ pub const IglotIR = struct {
             .break_expr => |*b| try buildBreakExpr(self, allocator, b) orelse return null,
             .return_expr => |*r| try buildReturnExpr(self, allocator, r),
             .continue_expr => |*c| try buildContinueExpr(self, allocator, c),
+            .prop_expr, .block_expr => unreachable,
         };
     }
 

@@ -22,16 +22,17 @@ const validateArrayExpr = @import("expressions/validate_array_expr.zig").validat
 const validateBareBrace = @import("expressions/validate_bare_brace_expr.zig").validateBareBraceExpr;
 const validateIndexExpr = @import("expressions/validate_index_expr.zig").validateIndexExpr;
 const validateMemberExpr = @import("expressions/validate_member_expr.zig").validateMemberExpr;
+const validateCallExpr = @import("expressions/validate_call_expr.zig").validateCallExpr;
+const validateBreakExpression = @import("expressions/validate_break_expr.zig").validateBreakExpression;
+const validateContinueExpression = @import("expressions/validate_continue_expr.zig").validateContinueExpression;
+const validateBlockExpression = @import("expressions/validate_block_expr.zig").validateBlockExpression;
 
 const validateFunctionDeclaration = @import("statements/validate_function_declaration.zig").validateFunctionDeclaration;
 const validateVariableDeclaration = @import("statements/validate_variable_declaration_expr.zig").validateVariableDeclaration;
 const validateStructDeclaration = @import("statements/validate_struct_declaration.zig").validateStructDeclaration;
 const validateReturnExpression = @import("expressions/validate_return_expression.zig").validateReturnExpression;
 const validateIfStatement = @import("statements/validate_if_statement.zig").validateIfStatement;
-const validateCallExpr = @import("expressions/validate_call_expr.zig").validateCallExpr;
 const validateLoopStatement = @import("statements/validate_loop_statement.zig").validateLoopStatement;
-const validateBreakExpression = @import("expressions/validate_break_expr.zig").validateBreakExpression;
-const validateContinueExpression = @import("expressions/validate_continue_expr.zig").validateContinueExpression;
 
 const FunctionContext = struct {
     return_type: tt.SemaType,
@@ -50,8 +51,16 @@ const ModuleAccess = union(enum) {
     ok: *typed_ast.TypedExpr,
 };
 
+pub const BlockExpressionContext = struct {
+    name: []const u8,
+    expected_type: ?tt.SemaType,
+    result_type: ?tt.SemaType = null,
+    yields: bool = false,
+};
+
 pub const IglotSemanticAnalyzer = struct {
     type_table: tt.TypeTable,
+    block_expr_stack: std.ArrayList(BlockExpressionContext),
     diagnostics: std.ArrayList(IglotDiagnostic),
 
     current_module: ?*ModuleScope,
@@ -64,6 +73,7 @@ pub const IglotSemanticAnalyzer = struct {
     const Self = @This();
     pub fn init() Self {
         return Self{
+            .block_expr_stack = .empty,
             .type_table = undefined,
             .diagnostics = .empty,
             .current_function_ctx = null,
@@ -461,7 +471,20 @@ pub const IglotSemanticAnalyzer = struct {
                 };
                 break :blk node;
             },
-            .block_expr, .prop_expr => unreachable,
+            .block_expr => |*b| blk: {
+                const b_expr = try validateBlockExpression(self, allocator, b, expected_type) orelse return null;
+                const node = try allocator.create(typed_ast.TypedExpr);
+                node.* = .{
+                    .span = span,
+                    .sem_type = if (expected_type) |e| e else .noreturn,
+                    .kind = .{
+                        .block_expr = b_expr,
+                    },
+                };
+
+                break :blk node;
+            },
+            .prop_expr => unreachable,
         };
     }
 

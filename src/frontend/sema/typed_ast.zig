@@ -92,7 +92,24 @@ pub const TypedExpr = struct {
         break_expr: ast.BreakExpression,
         continue_expr: ast.ContinueExpression,
         return_expr: TypedReturnExpression,
+        block_expr: TypedBlockExpr,
+        prop_expr: TypedPropExpr,
     },
+};
+
+pub const TypedBlockExpr = struct {
+    name: []const u8,
+    body: TypedScopedStatement,
+    sema_type: tt.SemaType,
+    yields: bool,
+    span: tokens.Span,
+};
+
+pub const TypedPropExpr = struct {
+    label: []const u8,
+    value: *TypedExpr,
+    sema_type: tt.SemaType,
+    span: tokens.Span,
 };
 
 pub const TypedModuleRef = struct {
