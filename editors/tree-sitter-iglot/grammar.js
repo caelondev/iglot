@@ -210,6 +210,8 @@ export default grammar({
       $.break_expr,
       $.continue_expr,
       $.return_expr,
+      $.block_expr,
+      $.prop_expr,
     ),
 
     boolean: $ => choice("true", "false"),
@@ -279,5 +281,7 @@ export default grammar({
       "return",
       optional(field("value", $._expression)),
     )),
+    block_expr: $ => seq("|", $.identifier, "|", $.block),
+    prop_expr: $ => seq("prop", "|", $.identifier, "|", $._expression),
   }
 });

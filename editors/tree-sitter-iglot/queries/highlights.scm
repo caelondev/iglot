@@ -13,6 +13,7 @@
 "else" @keyword.special
 "loop" @keyword.special
 "switch" @keyword.special
+"prop" @keyword.special
 (break_expr) @keyword.special
 (continue_expr) @keyword.special
 
@@ -21,6 +22,7 @@
 
 ; symbols
 "=" @operator
+"|" @punctuation
 ";" @punctuation.delimiter
 ":" @punctuation
 "::" @punctuation
