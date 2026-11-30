@@ -13,11 +13,14 @@ A quick reference for Iglot syntax to start writing code.
    - [Nested imports](#nested-imports)
    - [Root imports](#root-imports)
    - [Aliases](#aliases)
+   - [Circular imports](#circular-imports)
    - [Module rules](#module-rules)
+
 3. [Types](#3-types)
    - [Primitive types](#primitive-types)
    - [Non-primitive types](#non-primitive-types)
 4. [Variables](#4-variables)
+   - [Global initialization order](#global-initialization-order)
 5. [Literals](#5-literals)
 6. [Operators](#6-operators)
    - [Arithmetic](#arithmetic)
@@ -37,6 +40,7 @@ A quick reference for Iglot syntax to start writing code.
    - [Bare braces](#bare-braces)
 10. [Structs](#10-structs)
     - [Declaring](#declaring-1)
+    - [Recursive structs](#recursive-structs)
     - [Creating](#creating)
     - [Reading and writing members](#reading-and-writing-members)
 11. [Nullables](#11-nullables)
@@ -200,17 +204,48 @@ fn main() void: {
 
 The alias goes on the left, and the module path on the right. Once aliased, only the alias exists: after `import m :: math;` the name `math` is not bound. Aliases are also how you import two modules that share a last segment (`a/util` and `b/util`), since both would otherwise bind `util`.
 
+### Circular imports
+
+Modules can import each other.
+
+```iglot
+-- main.iglot
+module main;
+import math;
+
+fn is_odd(n :: int) bool: {
+  if n == 0: { return false; }
+  return math.is_even(n - 1);
+}
+
+fn main() void: {
+  println#({ is_odd(7) });  -- true
+}
+```
+
+```iglot
+-- math.iglot
+module math;
+import main;
+
+fn is_even(n :: int) bool: {
+  if n == 0: { return true; }
+  return main.is_odd(n - 1);
+}
+```
+
 ### Module rules
 
 - **One file is one module.** `import math;` loads `math.iglot` from the same directory as the importing file, and `import @/math;` loads it from the root.
-- **Each module is loaded once.** If two files import the same module, they share it, even if one writes the path as a bare import and the other uses `@/`. Its top-level variables are initialized once, before the importing module's own.
+- **Each module is loaded once.** If two files import the same module, they share it, even if one writes the path as a bare import and the other uses `@/`. Its top-level variables are initialized once.
 - **Everything at the top level is importable** (functions, variables and structs). Visibility modifiers are planned.
-- **No import cycles.** If `a` imports `b` and `b` imports `a`, the compiler reports the cycle and shows the chain.
+- **Import cycles are allowed.** See [Circular imports](#circular-imports).
+- **A module cannot import itself.**
 - **A module is a namespace, not a value.** `x ::= math;` is an error. Always use it as `math.something`.
 - **Missing names are errors.** `math.nope` reports that the module has no such member, and importing a file that doesn't exist reports that the module can't be found.
 - **Two imports can't bind the same name.** Use an alias to tell them apart.
 - **Built-ins need no import.** `println#()`, `prompt#()` and friends belong to the compiler, not to any module.
-- **Only functions and variables are reachable through a module for now.** Using another module's struct as a type (`math.Vec`) is not supported yet.
+- **Imported structs can be used as types**, as in `?math.Vec`.
 
 ---
 
@@ -259,6 +294,24 @@ fn main() void: {
   x ::= 10;        -- inferred type
   x = 20;          -- reassign
 }
+```
+
+### Global initialization order
+
+Globals are initialized in dependency order, not the order they
+are written. This also works across modules.
+
+```iglot
+module main;
+a ::= b + 1;  -- 3
+b ::= 2;      -- initialized first
+```
+
+A global cannot depend on itself, directly or through other globals.
+
+```
+x ::= y;
+y ::= x;  -- error: GlobalCycle
 ```
 
 ---
@@ -698,6 +751,31 @@ fn main() void: {
   println#({ p.name });   -- Bob
   p.name = "Alice";
 }
+```
+
+### Recursive structs
+
+A struct can refer to itself, or to a struct that refers back to
+it, as long as the chain can end. A nullable field does this (see
+[Nullables](#11-nullables)).
+
+```iglot
+module main;
+
+struct Node: {
+  value :: int,
+  next :: ?Node,  -- ok
+}
+```
+
+If every field in the cycle is required, no value could ever be
+built, so it is an error. The same applies across modules.
+
+```iglot
+module main;
+
+struct A: { b :: B, }
+struct B: { a :: A, }  -- error: RecursiveStruct
 ```
 
 ---
