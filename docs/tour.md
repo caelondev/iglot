@@ -137,6 +137,33 @@ fn main() void: {
 }
 ```
 
+Structs can be imported too, and used as types through the module name:
+
+```iglot
+-- math.iglot
+module math;
+
+struct Node: {
+  value :: int,
+  next :: ?Node,
+}
+```
+
+```iglot
+-- main.iglot
+module main;
+
+import math;
+
+struct Tree: {
+  root :: ?math.Node,
+}
+
+fn take(n :: ?math.Node) void: {}
+
+fn main() void: {}
+```
+
 ### Nested imports
 
 Modules can live in directories. Separate each directory and the file with `/`:
