@@ -10,6 +10,8 @@
     { "include": "#struct-decl" },
     { "include": "#keyword-other" },
     { "include": "#keyword-expression" },
+    { "include": "#prop-expr" },
+    { "include": "#block-label" },
     { "include": "#keyword-special" },
     { "include": "#builtin-call" },
     { "include": "#declared-name" },
@@ -49,7 +51,26 @@
 
     "keyword-special": {
       "name": "keyword.control.special.iglot",
-      "match": "\\b(const|fin|if|else|loop|switch)\\b"
+      "match": "\\b(const|fin|if|else|loop|switch|prop)\\b"
+    },
+
+    "prop-expr": {
+      "match": "\\b(prop)\\b\\s*(\\|)\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*(\\|)",
+      "captures": {
+        "1": { "name": "keyword.control.special.iglot" },
+        "2": { "name": "punctuation.iglot" },
+        "3": { "name": "variable.other.label.iglot" },
+        "4": { "name": "punctuation.iglot" }
+      }
+    },
+
+    "block-label": {
+      "match": "(\\|)\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*(\\|)(?=\\s*:)",
+      "captures": {
+        "1": { "name": "punctuation.iglot" },
+        "2": { "name": "variable.other.label.iglot" },
+        "3": { "name": "punctuation.iglot" }
+      }
     },
 
     "type-tokens": {
@@ -331,7 +352,7 @@
         },
         {
           "name": "punctuation.iglot",
-          "match": "::|[:,.?#]"
+          "match": "::|[:,.?#|]"
         }
       ]
     }
