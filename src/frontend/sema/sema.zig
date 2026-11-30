@@ -39,11 +39,26 @@ const FunctionContext = struct {
     return_type: tt.SemaType,
 };
 
+const GlobalInfo = struct {
+    stmt: *const ast.Statement,
+    module: IglotModule,
+    state: enum { unresolved, resolving, done, failed } = .unresolved,
+};
+
+pub const OrderedGlobal = struct {
+    module_id: u32,
+    stmt: *typed_ast.TypedStmt,
+};
+
 pub const ModuleScope = struct {
     id: u32,
     name: []const u8,
     values: std.StringHashMapUnmanaged(TypeEntry) = .empty, // fns, top-level vars
     types: std.StringHashMapUnmanaged(TypeEntry) = .empty, // structs
+    type_table: tt.TypeTable = undefined,
+    imports: std.StringHashMapUnmanaged(*ModuleScope) = .empty,
+    body: std.ArrayList(typed_ast.TypedStmt) = .empty,
+    globals: std.StringHashMapUnmanaged(*GlobalInfo) = .empty,
 };
 
 const ModuleAccess = union(enum) {
@@ -63,6 +78,7 @@ pub const IglotSemanticAnalyzer = struct {
     type_table: tt.TypeTable,
     block_expr_stack: std.ArrayList(BlockExpressionContext),
     diagnostics: std.ArrayList(IglotDiagnostic),
+    global_order: std.ArrayList(OrderedGlobal),
 
     current_module: ?*ModuleScope,
     current_function_ctx: ?FunctionContext,
@@ -83,90 +99,189 @@ pub const IglotSemanticAnalyzer = struct {
             .errors = 0,
             .modules = .empty,
             .imports = .empty,
+            .global_order = .empty,
         };
     }
 
     pub fn deinit(self: *Self, allocator: std.mem.Allocator) void {
-        self.type_table.deinit(allocator);
         self.diagnostics.deinit(allocator);
-        self.imports.deinit(allocator);
+        var it = self.modules.valueIterator();
+        while (it.next()) |s| {
+            s.*.type_table.deinit(allocator);
+            s.*.imports.deinit(allocator);
+        }
     }
 
-    pub fn analyzeModule(self: *Self, allocator: std.mem.Allocator, mod: IglotModule) !typed_ast.TypedProgram {
-        const program = mod.program;
-
-        const scope = try allocator.create(ModuleScope);
-        scope.* = .{ .id = mod.id, .name = program.module_header.name };
-        try self.modules.put(allocator, mod.id, scope);
+    fn enter(self: *Self, mod: IglotModule) *ModuleScope {
+        const scope = self.modules.get(mod.id).?;
         self.current_module = scope;
+        self.type_table = scope.type_table;
+        self.imports = scope.imports;
+        return scope;
+    }
 
-        self.type_table = try .init(allocator);
-        self.imports = .empty;
+    fn load(self: *Self, scope: *ModuleScope) void {
+        self.current_module = scope;
+        self.type_table = scope.type_table;
+        self.imports = scope.imports;
+    }
+
+    fn leave(self: *Self, scope: *ModuleScope) void {
+        scope.imports = self.imports;
+        scope.type_table = self.type_table;
+    }
+
+    pub fn declareModule(self: *Self, allocator: std.mem.Allocator, mod: IglotModule) !void {
+        const scope = try allocator.create(ModuleScope);
+        scope.* = .{ .id = mod.id, .name = mod.program.module_header.name };
+        scope.type_table = try .init(allocator);
+        try self.modules.put(allocator, mod.id, scope);
+
+        _ = self.enter(mod);
+        defer self.leave(scope);
+
         try self.initBuiltinIdentifiers(allocator);
         try builtins.initBuiltinTypes(allocator);
 
-        for (program.imports, mod.deps) |*imp, dep| {
-            const local = imp.bindingName();
-            if (self.imports.contains(local)) {
+        for (mod.program.body) |*s| {
+            if (s.kind != .struct_decl) continue;
+            try self.hoistDeclaration(allocator, s) orelse continue;
+            const decl = s.kind.struct_decl;
+            try scope.types.put(allocator, decl.name.value, self.type_table.lookupTypeCurrentScope(decl.name.value).?);
+        }
+
+        for (mod.program.body) |*s| {
+            if (s.kind != .variable_declaration) continue;
+            const name = s.kind.variable_declaration.identifier.value;
+            if (scope.globals.contains(name)) {
+                try self.reportError(allocator, .{ .span = s.span, .kind = .{ .IdentifierAlreadyExist = .{ .identifier = name } } });
+                continue;
+            }
+            const g = try allocator.create(GlobalInfo);
+            g.* = .{ .stmt = s, .module = mod };
+            try scope.globals.put(allocator, name, g);
+        }
+    }
+
+    pub fn bindImports(self: *Self, allocator: std.mem.Allocator, mod: IglotModule) !void {
+        const scope = self.enter(mod);
+        defer self.leave(scope);
+
+        for (mod.program.imports, mod.deps) |*imp, dep| {
+            const name = imp.bindingName();
+            if (scope.imports.contains(name)) {
                 try self.reportError(allocator, .{
                     .span = imp.span,
-                    .kind = .{
-                        .IdentifierAlreadyExist = .{
-                            .identifier = local,
-                        },
-                    },
+                    .kind = .{ .IdentifierAlreadyExist = .{ .identifier = name } },
                 });
                 continue;
             }
+            try self.imports.put(allocator, name, self.modules.get(dep.id).?);
+        }
+    }
 
-            try self.imports.put(allocator, local, self.modules.get(dep.id).?);
+    pub fn resolveSigniture(self: *Self, allocator: std.mem.Allocator, mod: IglotModule) !void {
+        const scope = self.enter(mod);
+        defer self.leave(scope);
+
+        for (mod.program.body) |*s| {
+            if (s.kind != .struct_decl) continue;
+            const typed = try self.scanTopLevelStatement(allocator, s) orelse continue;
+            try scope.body.append(allocator, typed);
         }
 
-        for (program.body) |*s| {
-            if (s.kind == .struct_decl) try self.hoistDeclaration(allocator, s) orelse continue;
+        for (mod.program.body) |*s| {
+            if (s.kind != .function_decl) continue;
+            try self.hoistDeclaration(allocator, s) orelse continue;
+            const decl = s.kind.function_decl;
+            try scope.values.put(allocator, decl.identifier.value, self.type_table.lookupCurrentScope(decl.identifier.value).?);
         }
-        for (program.body) |*s| {
-            if (s.kind != .struct_decl) try self.hoistDeclaration(allocator, s) orelse continue;
+    }
+
+    pub fn checkGlobals(self: *Self, allocator: std.mem.Allocator, mod: IglotModule) !void {
+        const scope = self.enter(mod);
+        defer self.leave(scope);
+
+        for (mod.program.body) |*s| {
+            if (s.kind != .variable_declaration) continue;
+            _ = try self.resolveIfGlobal(allocator, scope, s.kind.variable_declaration.identifier.value, s.span);
+        }
+    }
+
+    pub fn checkBodies(self: *Self, allocator: std.mem.Allocator, mod: IglotModule) !typed_ast.TypedProgram {
+        const scope = self.enter(mod);
+        defer self.leave(scope);
+
+        var found_main = false;
+        for (mod.program.body) |*s| {
+            if (s.kind != .function_decl) continue;
+            if (std.mem.eql(u8, s.kind.function_decl.identifier.value, "main"))
+                found_main = true;
+            const typed = try scanTopLevelStatement(self, allocator, s) orelse continue;
+            try scope.body.append(allocator, typed);
         }
 
-        var body: std.ArrayList(typed_ast.TypedStmt) = .empty;
-        for (program.body) |*stmt| {
-            const typed = try self.scanTopLevelStatement(allocator, stmt) orelse continue;
-            try body.append(allocator, typed);
+        if (std.mem.eql(u8, scope.name, "main") and !found_main) {
+            try self.reportError(allocator, .{
+                .kind = .NoMainEntryPoint,
+                .span = mod.program.module_header.span,
+            });
         }
 
-        for (program.body) |*s| switch (s.kind) {
-            // TODO: skip private statements
-            .function_decl => |f| if (self.type_table.lookupCurrentScope(f.identifier.value)) |e|
-                try scope.values.put(allocator, f.identifier.value, e),
-            .variable_declaration => |v| if (self.type_table.lookupCurrentScope(v.identifier.value)) |e|
-                try scope.values.put(allocator, v.identifier.value, e),
-            .struct_decl => |st| if (self.type_table.lookupTypeCurrentScope(st.name.value)) |e|
-                try scope.types.put(allocator, st.name.value, e),
-            else => {},
-        };
+        return .{ .module_id = mod.id, .body = try scope.body.toOwnedSlice(allocator) };
+    }
 
-        if (std.mem.eql(u8, mod.program.module_header.name, "main")) {
-            var found_main = false;
-            for (program.body) |*s| {
-                if (found_main) break;
-                if (s.kind == .function_decl) {
-                    const fn_name = s.kind.function_decl.identifier.value;
-                    if (std.mem.eql(u8, fn_name, "main")) found_main = true;
-                }
-            }
-
-            if (!found_main) {
-                try self.reportError(allocator, .{
-                    .kind = .NoMainEntryPoint,
-                    .span = mod.program.module_header.span,
+    pub fn resolveIfGlobal(self: *Self, allocator: std.mem.Allocator, target: *ModuleScope, name: []const u8, span: Span) anyerror!bool {
+        const g = target.globals.get(name) orelse return true;
+        switch (g.state) {
+            .done => return true,
+            .failed => return false,
+            .resolving => {
+                const notes = try allocator.dupe(IglotDiagnostic.Annotation, &.{
+                    .{
+                        .note = .{
+                            .message = "its initializer leads back to itself, so it has no starting value",
+                        },
+                    },
                 });
-            }
+                try self.reportError(allocator, .{
+                    .span = span,
+                    .kind = .{ .GlobalCycle = .{ .name = name } },
+                    .annotations = notes,
+                });
+                return false;
+            },
+            .unresolved => {},
         }
-        return .{
-            .module_id = scope.id,
-            .body = try body.toOwnedSlice(allocator),
+
+        g.state = .resolving;
+        const caller = self.current_module.?;
+        if (caller != target) {
+            self.leave(caller);
+            self.load(target);
+        }
+        defer if (caller != target) {
+            self.leave(target);
+            self.load(caller);
         };
+
+        // prevent caller's block stack from leaking into the initializer
+        const blocks = self.block_expr_stack;
+        self.block_expr_stack = .empty;
+        defer self.block_expr_stack = blocks;
+
+        const typed = try allocator.create(typed_ast.TypedStmt);
+        typed.* = try self.scanTopLevelStatement(allocator, g.stmt) orelse {
+            g.state = .failed;
+            return false;
+        };
+
+        if (self.type_table.lookupCurrentScope(name)) |e|
+            try target.values.put(allocator, name, e);
+
+        try self.global_order.append(allocator, .{ .module_id = target.id, .stmt = typed });
+        g.state = .done;
+        return true;
     }
 
     pub fn functionSemType(sema: *Self, allocator: std.mem.Allocator, f: *const ast.FunctionDeclarationStatement) !?tt.SemaType {
@@ -447,6 +562,9 @@ pub const IglotSemanticAnalyzer = struct {
                 break :blk node;
             },
             .identifier => |i| blk: {
+                if (self.type_table.lookupIdentifier(i.value) == null) {
+                    if (!try self.resolveIfGlobal(allocator, self.current_module.?, i.value, span)) return null;
+                }
                 const ident_type = self.type_table.lookupIdentifier(i.value) orelse {
                     try self.reportError(allocator, .{
                         .span = span,
@@ -602,6 +720,7 @@ pub const IglotSemanticAnalyzer = struct {
             else => return .not_module,
         };
 
+        if (!try self.resolveIfGlobal(allocator, target, member, span)) return .failed;
         const entry = target.values.get(member) orelse {
             try self.reportError(allocator, .{
                 .span = span,

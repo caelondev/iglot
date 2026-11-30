@@ -1,0 +1,16 @@
+module math;
+
+import main;
+
+struct Node: {
+  value :: int,
+  left :: ?Node,
+  right :: ?Node,
+}
+
+fn is_even(n :: int) bool: {
+  if n == 0: {
+    return true;
+  }
+  return main.is_odd(n - 1);
+}

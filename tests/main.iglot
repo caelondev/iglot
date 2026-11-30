@@ -1,10 +1,16 @@
 module main;
- 
+
+import math;
+
+fn is_odd(n :: int) bool: {
+  if n == 0: {
+    return false;
+  }
+  return math.is_even(n - 1);
+}
+
 fn main() void: {
-  result ::= |r|: {
-    prop |r| 42;
-    println#({ "this never runs" });
-  };
- 
-  println#({ result });
+  println#({ math.is_even(10) });
+  println#({ is_odd(7) });
+  println#({ is_odd(4) });
 }

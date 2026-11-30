@@ -22,6 +22,7 @@ const InkDye = @import("inkdye");
 
 const IglotLexer = @import("../frontend/lexer/lexer.zig").IglotLexer;
 const IglotParser = @import("../frontend/parser/parser.zig").IglotParser;
+const IglotModule = @import("../driver/module.zig").IglotModule;
 const IglotModuleDriver = @import("../driver/driver.zig").IglotModuleDriver;
 const IglotSemanticAnalyzer = @import("../frontend/sema/sema.zig").IglotSemanticAnalyzer;
 const IglotIR = @import("../middle_end/ir/ir.zig").IglotIR;
@@ -79,21 +80,36 @@ pub fn run(ctx: *Context) !void {
     var sema: IglotSemanticAnalyzer = .init();
     var typed_programs: std.ArrayList(typed_ast_mod.TypedProgram) = .empty;
 
-    for (modules) |mod| {
-        const typed = try sema.analyzeModule(allocator, mod.*);
-        try typed_programs.append(allocator, typed);
-
-        // diagnostics belong to the module just analyzed, so render them
-        // against that module's own source, then clear for the next one
-        if (sema.diagnostics.items.len != 0) {
-            try renderSemaDiagnostics(writer, allocator, &dye, mod.source, &sema, mod.path);
-            sema.diagnostics.clearRetainingCapacity();
-        }
-
-        // stop at the first broken module. its dependents would only
-        // produce cascading errors
-        if (sema.errors > 0) return;
+    for (modules) |m| {
+        try sema.declareModule(allocator, m.*);
+        try flushDiagnostics(writer, allocator, &dye, &sema, m);
     }
+    if (sema.errors > 0) return;
+
+    for (modules) |m| {
+        try sema.bindImports(allocator, m.*);
+        try flushDiagnostics(writer, allocator, &dye, &sema, m);
+    }
+    if (sema.errors > 0) return;
+
+    for (modules) |m| {
+        try sema.resolveSigniture(allocator, m.*);
+        try flushDiagnostics(writer, allocator, &dye, &sema, m);
+    }
+    if (sema.errors > 0) return;
+
+    for (modules) |m| {
+        try sema.checkGlobals(allocator, m.*);
+        try flushDiagnostics(writer, allocator, &dye, &sema, m);
+    }
+    if (sema.errors > 0) return;
+
+    for (modules) |m| {
+        const typed = try sema.checkBodies(allocator, m.*);
+        try typed_programs.append(allocator, typed);
+        try flushDiagnostics(writer, allocator, &dye, &sema, m);
+    }
+    if (sema.errors > 0) return;
     sema.deinit(allocator);
 
     // std.debug.print("typed ast:\n", .{});
@@ -102,7 +118,7 @@ pub fn run(ctx: *Context) !void {
     // IR
     var ir: IglotIR = .init();
 
-    const ir_module = try ir.buildModules(allocator, typed_programs.items) orelse {
+    const ir_module = try ir.buildModules(allocator, typed_programs.items, sema.global_order.items) orelse {
         ir.deinit(allocator);
         return;
     };
@@ -159,4 +175,16 @@ fn renderSemaDiagnostics(
             sema.errors,
         }),
     });
+}
+
+fn flushDiagnostics(
+    writer: *std.Io.Writer,
+    allocator: std.mem.Allocator,
+    dye: *InkDye.RuntimeChameleon,
+    sema: *IglotSemanticAnalyzer,
+    mod: *IglotModule,
+) !void {
+    if (sema.diagnostics.items.len == 0) return;
+    try renderSemaDiagnostics(writer, allocator, dye, mod.source, sema, mod.path);
+    sema.diagnostics.clearRetainingCapacity();
 }

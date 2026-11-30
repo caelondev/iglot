@@ -10,6 +10,7 @@ const Function = @import("function.zig").Function;
 const Params = @import("function.zig").Params;
 const BasicBlock = @import("basic_block.zig").BasicBlock;
 const ScopeStack = @import("scope_table.zig").ScopeStack;
+const OrderedGlobals = @import("../../frontend/sema/sema.zig").OrderedGlobal;
 
 const simplifyCfg = @import("simplify_cfg.zig").simplifyCfg;
 
@@ -86,7 +87,7 @@ pub const IglotIR = struct {
         self.current_scope.deinit(allocator);
     }
 
-    pub fn buildModules(self: *Self, allocator: std.mem.Allocator, programs: []typed_ast.TypedProgram) !?*Module {
+    pub fn buildModules(self: *Self, allocator: std.mem.Allocator, programs: []typed_ast.TypedProgram, globals: []const OrderedGlobals) !?*Module {
         // the entry module is always last
         const entry = programs[programs.len - 1].module_id;
         self.entry_module = entry;
@@ -98,27 +99,42 @@ pub const IglotIR = struct {
         self.goToBlock(entry_bb);
         try self.initIglotBuiltins(allocator);
 
+        // declare all functions and globals
         for (programs) |prog| {
             self.current_module = prog.module_id;
+            for (prog.body) |stmt| try self.hoistDeclaration(allocator, stmt);
+        }
+        for (globals) |g| {
+            self.current_module = g.module_id;
+            try self.hoistDeclaration(allocator, g.stmt.*);
+        }
 
+        // initialize globals in dependency order
+        var init_bb = entry_bb;
+        for (globals) |g| {
+            self.current_module = g.module_id;
             const scope_stack = try allocator.create(ScopeStack);
             scope_stack.* = .init();
-
             self.current_scope = scope_stack;
+            self.current_fn = init_fn;
+            self.goToBlock(init_bb);
+            try self.buildTopLevelStmt(allocator, g.stmt.*) orelse return null;
+            init_bb = self.current_block; // an initializer may create new blocks
+        }
 
+        // build functions
+        for (programs) |prog| {
+            self.current_module = prog.module_id;
+            const scope_stack = try allocator.create(ScopeStack);
+            scope_stack.* = .init();
+            self.current_scope = scope_stack;
             for (prog.body) |stmt| {
-                try self.hoistDeclaration(allocator, stmt) orelse continue;
-            }
-
-            for (prog.body) |stmt| {
-                self.current_fn = init_fn;
-                self.goToBlock(entry_bb);
                 try self.buildTopLevelStmt(allocator, stmt) orelse return null;
             }
         }
 
         self.current_fn = init_fn;
-        self.goToBlock(entry_bb);
+        self.goToBlock(init_bb);
 
         // terminate @$__global_init only after all top-level stmts
         // (including global var initializers) have been emitted
@@ -138,7 +154,7 @@ pub const IglotIR = struct {
         return module;
     }
 
-    fn hoistDeclaration(self: *Self, allocator: std.mem.Allocator, stmt: typed_ast.TypedStmt) !?void {
+    fn hoistDeclaration(self: *Self, allocator: std.mem.Allocator, stmt: typed_ast.TypedStmt) !void {
         switch (stmt) {
             .function_decl => |*f| {
                 var params: std.ArrayList(Params) = .empty;
@@ -158,7 +174,11 @@ pub const IglotIR = struct {
                     f.return_type,
                 );
             },
-            else => return null,
+            .variable_declaration => |*v| {
+                const name = try self.symbolName(allocator, self.current_module, v.identifier.value);
+                _ = try self.addGlobal(allocator, name, v.sema_type);
+            },
+            else => {},
         }
     }
 

@@ -15,10 +15,13 @@ pub const IglotModuleDriver = struct {
     next_id: u32,
     diagnostics: std.ArrayList(IglotDiagnostic),
     errors: usize,
+    /// every module seen so far, keyed by resolved path.
+    /// a module is registered BEFORE its imports are walked, which is
+    /// what makes circular imports terminate.
     modules: std.StringHashMapUnmanaged(*IglotModule),
-    in_progress: std.StringHashMapUnmanaged(void), // paths being loaded (cycle detection)
+    /// all loaded modules. dependencies usually come first, but NOT inside
+    /// a cycle, so later stages must not rely on this ordering.
     order: std.ArrayList(*IglotModule),
-    stack: std.ArrayList(*IglotModule), // modules currently being loaded, in import order
     root_dir: []const u8,
 
     const Self = @This();
@@ -28,9 +31,7 @@ pub const IglotModuleDriver = struct {
             .errors = 0,
             .diagnostics = .empty,
             .modules = .empty,
-            .in_progress = .empty,
             .order = .empty,
-            .stack = .empty,
             .root_dir = "",
         };
     }
@@ -53,6 +54,10 @@ pub const IglotModuleDriver = struct {
         return self.order.items;
     }
 
+    /// loads a module and everything it imports.
+    ///
+    /// inside a cycle the returned module may still be loading, so its
+    /// `deps` may not be filled in yet. only store the pointer here.
     fn visit(
         self: *Self,
         allocator: std.mem.Allocator,
@@ -62,20 +67,28 @@ pub const IglotModuleDriver = struct {
         dye: *InkDye.RuntimeChameleon,
         path: []const u8,
     ) !?*IglotModule {
+        // already loaded, or currently loading (a cycle). both are fine
         if (self.modules.get(path)) |m| return m;
 
         const mod = try allocator.create(IglotModule);
         mod.* = try self.loadModule(allocator, io, writer, ewriter, dye, path) orelse return null;
         try self.modules.put(allocator, path, mod);
-        try self.in_progress.put(allocator, path, {});
-        try self.stack.append(allocator, mod);
 
         var mod_deps: std.ArrayList(*IglotModule) = .empty;
-
         const importer_dir = std.fs.path.dirname(path) orelse ".";
 
-        for (mod.program.imports) |imp| {
-            const name = try importName(allocator, imp);
+        for (mod.program.imports) |*imp| {
+            const mod_name = mod.program.module_header.name;
+            const imp_name = imp.bindingName();
+            if (std.mem.eql(u8, mod_name, imp_name)) {
+                try self.fail(allocator, writer, dye, mod.source, path, .{
+                    .kind = .SelfImport,
+                    .span = imp.span,
+                });
+                return null;
+            }
+
+            const name = try importName(allocator, imp.*);
             const path_span: tokens.Span = .mergeFromSpans(imp.path[0].span, imp.path[imp.path.len - 1].span);
 
             // `@/` from a file that already lives in the root dir is noise.
@@ -91,24 +104,12 @@ pub const IglotModuleDriver = struct {
                 });
             }
 
-            const dep_path = try self.resolveImportPath(allocator, importer_dir, imp);
+            const dep_path = try self.resolveImportPath(allocator, importer_dir, imp.*);
 
             if (!try pathExists(io, dep_path)) {
                 try self.fail(allocator, writer, dye, mod.source, path, .{
                     .kind = .{ .ModuleNotFound = .{ .name = name } },
                     .span = path_span,
-                });
-                return null;
-            }
-            if (self.in_progress.contains(dep_path)) {
-                const chain = try self.cycleChain(allocator, dep_path, name);
-                const msg = try std.fmt.allocPrint(allocator, "import chain: {s}", .{chain});
-                const notes = try allocator.dupe(IglotDiagnostic.Annotation, &.{.{ .note = .{ .message = msg } }});
-
-                try self.fail(allocator, writer, dye, mod.source, path, .{
-                    .kind = .{ .ImportCycle = .{ .name = name } },
-                    .span = path_span,
-                    .annotations = notes,
                 });
                 return null;
             }
@@ -119,8 +120,6 @@ pub const IglotModuleDriver = struct {
 
         mod.deps = try mod_deps.toOwnedSlice(allocator);
 
-        _ = self.stack.pop();
-        _ = self.in_progress.remove(path);
         try self.order.append(allocator, mod);
         return mod;
     }
@@ -183,20 +182,6 @@ pub const IglotModuleDriver = struct {
         const id = self.next_id;
         self.next_id += 1;
         return .{ .id = id, .path = path, .source = source, .program = program };
-    }
-
-    fn cycleChain(self: *Self, allocator: std.mem.Allocator, dep_path: []const u8, closing_name: []const u8) ![]const u8 {
-        var buf: std.ArrayList(u8) = .empty;
-        var started = false;
-        for (self.stack.items) |m| {
-            if (std.mem.eql(u8, m.path, dep_path)) started = true;
-            if (started) {
-                try buf.appendSlice(allocator, m.program.module_header.name);
-                try buf.appendSlice(allocator, " -> ");
-            }
-        }
-        try buf.appendSlice(allocator, closing_name);
-        return buf.items;
     }
 
     fn fail(self: *Self, allocator: std.mem.Allocator, writer: *std.Io.Writer, dye: *InkDye.RuntimeChameleon, source: []const u8, path: []const u8, diagnostic: IglotDiagnostic) !void {

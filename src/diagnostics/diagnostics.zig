@@ -42,6 +42,7 @@ pub const IglotDiagnostic = struct {
         ModuleNotFound: struct { name: []const u8 },
         ImportCycle: struct { name: []const u8 },
         RedundantRootPrefix,
+        SelfImport,
 
         // Sema
         InvalidLeftHandSideAssignment,
@@ -110,6 +111,7 @@ pub const IglotDiagnostic = struct {
         BlockExprNeverPropagate,
         DuplicateBlockLabel: struct { name: []const u8 },
         UndefinedBlockLabel: struct { name: []const u8 },
+        GlobalCycle: struct { name: []const u8 },
         BlockExprFallsThrough,
         IllegalPropagation,
         NoMainEntryPoint,
@@ -133,6 +135,7 @@ pub const IglotDiagnostic = struct {
                 .ModuleNotFound => |m| try writer.print("cannot find module \"{s}\"", .{m.name}),
                 .ImportCycle => |m| try writer.print("importing \"{s}\" creates a cycle", .{m.name}),
                 .RedundantRootPrefix => try writer.writeAll("redundant \"@/\" prefix"),
+                .SelfImport => try writer.writeAll("a module cannot import itself"),
 
                 .InvalidBinaryExpressionType => |e| try writer.print("operator '{s}' cannot be applied to type \"{f}\" and \"{f}\"", .{ @tagName(e.operator), e.left, e.right }),
                 .IdentifierAlreadyExist => |e| try writer.print("cannot redeclare identifier \"{s}\"", .{e.identifier}),
@@ -209,6 +212,7 @@ pub const IglotDiagnostic = struct {
                 .BlockExprFallsThrough => try writer.writeAll("block expression can reach its end without yielding a value"),
                 .IllegalPropagation => try writer.writeAll("cannot propagate a value outside a block expression"),
                 .NoMainEntryPoint => try writer.writeAll("module \"main\" must have a main function"),
+                .GlobalCycle => |g| try writer.print("global \"{s}\" depends on its own value", .{g.name}),
             }
         }
     };
