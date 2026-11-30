@@ -112,6 +112,7 @@ pub const IglotDiagnostic = struct {
         UndefinedBlockLabel: struct { name: []const u8 },
         BlockExprFallsThrough,
         IllegalPropagation,
+        NoMainEntryPoint,
 
         pub fn toMessage(self: Kind, writer: *std.Io.Writer) !void {
             switch (self) {
@@ -207,6 +208,7 @@ pub const IglotDiagnostic = struct {
                 .UndefinedBlockLabel => |u| try writer.print("cannot resolve block label \"{s}\"", .{u.name}),
                 .BlockExprFallsThrough => try writer.writeAll("block expression can reach its end without yielding a value"),
                 .IllegalPropagation => try writer.writeAll("cannot propagate a value outside a block expression"),
+                .NoMainEntryPoint => try writer.writeAll("module \"main\" must have a main function"),
             }
         }
     };

@@ -1,5 +1,6 @@
 const std = @import("std");
 const ast = @import("../../../frontend/parser/ast.zig");
+const typed_ast = @import("../../../frontend/sema/typed_ast.zig");
 const inst = @import("../instruction.zig");
 const Function = @import("../function.zig").Function;
 const IglotIR = @import("../ir.zig").IglotIR;
@@ -48,6 +49,19 @@ pub fn buildFloatLit(ir: *IglotIR, allocator: std.mem.Allocator, f: *const ast.F
     try ir.emit(allocator, .{
         .data = .{ .constant = c[0] },
         .op = c[1],
+        .operands = &.{},
+        .result = dest,
+        .sema_type = sema_type,
+    });
+
+    return dest;
+}
+
+pub fn buildDoubleLit(ir: *IglotIR, allocator: std.mem.Allocator, i: *const typed_ast.TypedDoubleExpr, sema_type: tt.SemaType) !?inst.VReg {
+    const dest = ir.current_fn.newVReg();
+    try ir.emit(allocator, .{
+        .data = .{ .constant = .{ .double = @as(f64, i.value) } },
+        .op = .const_double,
         .operands = &.{},
         .result = dest,
         .sema_type = sema_type,

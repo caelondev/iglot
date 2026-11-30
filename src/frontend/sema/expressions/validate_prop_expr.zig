@@ -10,27 +10,25 @@ pub fn validatePropExpression(
     p: *const ast.PropagateExpression,
 ) anyerror!?typed_ast.TypedPropExpr {
     if (sema.block_expr_stack.items.len == 0) {
-        try sema.reportError(allocator, .{
-            .span = p.span,
-            .kind = .IllegalPropagation,
-        });
+        try sema.reportError(allocator, .{ .span = p.span, .kind = .IllegalPropagation });
         return null;
     }
 
     const target_idx = findLabel(sema, p.label.value) orelse {
         try sema.reportError(allocator, .{
             .span = p.label.span,
-            .kind = .{
-                .UndefinedBlockLabel = .{
-                    .name = p.label.value,
-                },
-            },
+            .kind = .{ .UndefinedBlockLabel = .{ .name = p.label.value } },
         });
         return null;
     };
 
     const hint_ctx = sema.block_expr_stack.items[target_idx];
-    const hint = hint_ctx.expected_type orelse hint_ctx.result_type;
+    const raw_hint = hint_ctx.expected_type orelse hint_ctx.result_type;
+    // ?double block: literals should adopt double, not stay int
+    const hint: ?tt.SemaType = if (raw_hint) |h| switch (h) {
+        .nullable => |payload| payload.*,
+        else => h,
+    } else null;
 
     const value = try sema.validateExpression(allocator, p.value, p.value.span, hint) orelse return null;
     const value_type = value.sem_type;
@@ -38,37 +36,23 @@ pub fn validatePropExpression(
     if (value_type == .void) {
         try sema.reportError(allocator, .{
             .span = p.value.span,
-            .kind = .{
-                .TypeMismatch = .{
-                    .expected = .any,
-                    .found = value_type,
-                },
-            },
+            .kind = .{ .TypeMismatch = .{ .expected = .any, .found = value_type } },
         });
         return null;
     }
 
     if (value_type == .noreturn) {
-        return .{
-            .label = p.label.value,
-            .value = value,
-            .sema_type = value_type,
-            .span = p.span,
-        };
+        return .{ .label = p.label.value, .value = value, .sema_type = value_type, .span = p.span };
     }
 
+    // re-take after validateExpression, nested blocks can realloc the stack
     const ctx = &sema.block_expr_stack.items[target_idx];
     const target = ctx.expected_type orelse ctx.result_type;
     if (target) |t| {
         if (!t.accepts(value_type)) {
             try sema.reportError(allocator, .{
                 .span = p.value.span,
-                .kind = .{
-                    .TypeMismatch = .{
-                        .expected = t,
-                        .found = value_type,
-                    },
-                },
+                .kind = .{ .TypeMismatch = .{ .expected = t, .found = value_type } },
             });
             return null;
         }
@@ -78,12 +62,7 @@ pub fn validatePropExpression(
 
     ctx.yields = true;
 
-    return .{
-        .label = p.label.value,
-        .value = value,
-        .sema_type = value_type,
-        .span = p.span,
-    };
+    return .{ .label = p.label.value, .value = value, .sema_type = value_type, .span = p.span };
 }
 
 fn findLabel(sema: *IglotSemanticAnalyzer, name: []const u8) ?usize {

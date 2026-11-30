@@ -14,6 +14,7 @@ pub fn validateBinaryExpr(
     expected_type: ?tt.SemaType,
 ) anyerror!?*typed_ast.TypedExpr {
     const is_or_else = b.operator == .or_else;
+    const is_eq = b.operator == .equal_to or b.operator == .not_equal_to;
 
     const left_expected: ?tt.SemaType = if (is_or_else) blk: {
         const et = expected_type orelse break :blk null;
@@ -23,6 +24,7 @@ pub fn validateBinaryExpr(
     } else expected_type;
 
     const left = try sema.validateExpression(allocator, b.left, b.left.span, left_expected) orelse return null;
+    if (left.sem_type == .err) return null;
 
     if (is_or_else and left.sem_type != .nullable) {
         try sema.reportError(allocator, .{
@@ -34,12 +36,13 @@ pub fn validateBinaryExpr(
 
     const right_expected = if (is_or_else) left.sem_type.nullable.* else left.sem_type;
     const right = try sema.validateExpression(allocator, b.right, b.right.span, right_expected) orelse return null;
+    if (right.sem_type == .err) return null;
 
-    if (!is_or_else and
-        !left.sem_type.eql(right.sem_type) and
-        b.operator != .equal_to and
-        b.operator != .not_equal_to)
-    {
+    const l_null = left.sem_type == .null;
+    const r_null = right.sem_type == .null;
+    const null_cmp = is_eq and (l_null or r_null);
+
+    if (!is_or_else and !null_cmp and !left.sem_type.eql(right.sem_type)) {
         try sema.reportError(allocator, .{
             .span = Span.mergeFromSpans(b.left.span, b.right.span),
             .kind = .{
@@ -99,11 +102,8 @@ pub fn validateBinaryExpr(
         },
 
         .equal_to, .not_equal_to => blk: {
-            const l_null = left.sem_type == .null;
-            const r_null = right.sem_type == .null;
-
             // comparing against null is only valid if the other side is nullable
-            if (l_null or r_null) {
+            if (null_cmp) {
                 const other = if (l_null) right else left;
                 if (other.sem_type != .nullable) {
                     try sema.reportError(allocator, .{

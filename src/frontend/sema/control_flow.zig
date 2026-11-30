@@ -35,6 +35,7 @@ pub fn exprNever(e: *const typed_ast.TypedExpr) bool {
         => return true,
 
         .identifier,
+        .double,
         .integer,
         .wide_integer,
         .float,
@@ -124,6 +125,7 @@ pub fn exprCanBreak(e: *const typed_ast.TypedExpr) bool {
         .wide_integer,
         .float,
         .string,
+        .double,
         .module_ref,
         => return false,
 

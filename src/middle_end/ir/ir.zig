@@ -31,6 +31,8 @@ const buildNullUnwrapExpr = @import("expressions/null_unwrap.zig").buildNullUnwr
 const buildBreakExpr = @import("expressions/break.zig").buildBreakExpr;
 const buildContinueExpr = @import("expressions/continue.zig").buildContinueExpr;
 const buildReturnExpr = @import("expressions/return.zig").buildReturnExpr;
+const buildBlockExpr = @import("expressions/block.zig").buildBlockExpr;
+const buildPropExpr = @import("expressions/prop.zig").buildPropExpr;
 
 const IdentKind = @import("expressions/call.zig").IdentKind;
 const ResolvedIdent = @import("expressions/call.zig").ResolvedIdent;
@@ -39,13 +41,21 @@ const LoopContext = struct {
     break_block: inst.BlockRef,
 };
 
+pub const BlockExpressionContext = struct {
+    name: []const u8,
+    yield_dest: inst.VReg,
+    end_block: *BasicBlock,
+};
+
 pub const IglotIR = struct {
     module: Module,
 
     current_fn: *Function,
     current_block: *BasicBlock,
     current_scope: *ScopeStack,
+
     loop_stack: std.ArrayList(LoopContext),
+    block_expr_stack: std.ArrayList(BlockExpressionContext),
 
     global_symtab: std.StringHashMapUnmanaged(inst.GlobalRef),
     struct_ids: std.StringHashMapUnmanaged(u32),
@@ -61,6 +71,7 @@ pub const IglotIR = struct {
             .current_fn = undefined,
             .current_block = undefined,
             .loop_stack = .empty,
+            .block_expr_stack = .empty,
 
             .global_symtab = .empty,
             .struct_ids = .empty,
@@ -223,6 +234,7 @@ pub const IglotIR = struct {
             .integer => |*i| try lit.buildIntegerLit(self, allocator, i, sema_type),
             .wide_integer => |*i| try lit.buildWideIntegerLit(self, allocator, i, sema_type),
             .float => |*f| try lit.buildFloatLit(self, allocator, f, sema_type),
+            .double => |*d| try lit.buildDoubleLit(self, allocator, d, sema_type),
             .string => |*s| try lit.buildStringLit(self, allocator, s, sema_type),
             .assignment => |*a| try buildAssignmentExpr(self, allocator, a),
             .identifier => |*i| (try self.resolveIdentifier(allocator, i, sema_type)).reg,
@@ -241,7 +253,8 @@ pub const IglotIR = struct {
             .break_expr => |*b| try buildBreakExpr(self, allocator, b) orelse return null,
             .return_expr => |*r| try buildReturnExpr(self, allocator, r),
             .continue_expr => |*c| try buildContinueExpr(self, allocator, c),
-            .prop_expr, .block_expr => unreachable,
+            .block_expr => |*b| try buildBlockExpr(self, allocator, b),
+            .prop_expr => |*p| try buildPropExpr(self, allocator, p),
         };
     }
 

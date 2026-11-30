@@ -145,6 +145,24 @@ pub const IglotSemanticAnalyzer = struct {
                 try scope.types.put(allocator, st.name.value, e),
             else => {},
         };
+
+        if (std.mem.eql(u8, mod.program.module_header.name, "main")) {
+            var found_main = false;
+            for (program.body) |*s| {
+                if (found_main) break;
+                if (s.kind == .function_decl) {
+                    const fn_name = s.kind.function_decl.identifier.value;
+                    if (std.mem.eql(u8, fn_name, "main")) found_main = true;
+                }
+            }
+
+            if (!found_main) {
+                try self.reportError(allocator, .{
+                    .kind = .NoMainEntryPoint,
+                    .span = mod.program.module_header.span,
+                });
+            }
+        }
         return .{
             .module_id = scope.id,
             .body = try body.toOwnedSlice(allocator),
@@ -378,10 +396,41 @@ pub const IglotSemanticAnalyzer = struct {
             .float => |f| blk: {
                 const sem_type = self.resolveFloatType(f.value, expected_type);
                 const node = try allocator.create(typed_ast.TypedExpr);
-                node.* = .{ .span = span, .sem_type = sem_type, .kind = .{ .float = f } };
+                node.* = switch (sem_type) {
+                    .double => .{
+                        .span = span,
+                        .sem_type = sem_type,
+                        .kind = .{ .double = .{ .value = f.value } },
+                    },
+                    .float => .{
+                        .span = span,
+                        .sem_type = sem_type,
+                        .kind = .{ .float = f },
+                    },
+                    else => unreachable,
+                };
                 break :blk node;
             },
             .integer => |i| blk: {
+                if (expected_type) |et| if (et == .double or et == .float) {
+                    const fv: f64 = @floatFromInt(@as(i64, @truncate(i.value)));
+                    const st = self.resolveFloatType(fv, et);
+                    const node = try allocator.create(typed_ast.TypedExpr);
+                    node.* = switch (st) {
+                        .double => .{
+                            .span = span,
+                            .sem_type = st,
+                            .kind = .{ .double = .{ .value = fv } },
+                        },
+                        .float => .{
+                            .span = span,
+                            .sem_type = st,
+                            .kind = .{ .float = .{ .value = fv } },
+                        },
+                        else => unreachable,
+                    };
+                    break :blk node;
+                };
                 const sem_type = try self.resolveIntegerType(allocator, i.value, span, expected_type) orelse return null;
                 const node = try allocator.create(typed_ast.TypedExpr);
                 node.* = .{ .span = span, .sem_type = sem_type, .kind = .{ .integer = i } };
@@ -477,10 +526,8 @@ pub const IglotSemanticAnalyzer = struct {
                 const node = try allocator.create(typed_ast.TypedExpr);
                 node.* = .{
                     .span = span,
-                    .sem_type = if (expected_type) |e| e else .noreturn,
-                    .kind = .{
-                        .block_expr = b_expr,
-                    },
+                    .sem_type = b_expr.sema_type,
+                    .kind = .{ .block_expr = b_expr },
                 };
 
                 break :blk node;

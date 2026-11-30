@@ -16,11 +16,7 @@ pub fn validateBlockExpression(
         if (std.mem.eql(u8, outer.name, b.label.value)) {
             try sema.reportError(allocator, .{
                 .span = b.label.span,
-                .kind = .{
-                    .DuplicateBlockLabel = .{
-                        .name = b.label.value,
-                    },
-                },
+                .kind = .{ .DuplicateBlockLabel = .{ .name = b.label.value } },
             });
             return null;
         }
@@ -31,8 +27,8 @@ pub fn validateBlockExpression(
         .name = b.label.value,
         .expected_type = expected_type,
     });
-
     defer sema.block_expr_stack.shrinkRetainingCapacity(idx);
+
     const body = try sema.validateScopedStatement(allocator, &b.body) orelse return null;
 
     var poisoned = false;
@@ -48,11 +44,16 @@ pub fn validateBlockExpression(
     }
 
     const ctx = sema.block_expr_stack.items[idx];
-    const result_type: tt.SemaType = if (poisoned) .err else expected_type orelse ctx.result_type orelse blk: {
-        try sema.reportError(allocator, .{
-            .span = b.label.span,
-            .kind = .BlockExprNeverPropagate,
-        });
+
+    // never let a block be typed noreturn, that's the type of the prop stmt, not the block
+    const result_type: tt.SemaType = blk: {
+        if (poisoned) break :blk .err;
+        if (expected_type) |et| break :blk et;
+        if (ctx.result_type) |rt| break :blk rt;
+
+        // body never completes (escapes via outer prop/return) and nothing yielded here
+        if (cf.listNever(body.typed_stmts)) break :blk .noreturn;
+        try sema.reportError(allocator, .{ .span = b.label.span, .kind = .BlockExprNeverPropagate });
         break :blk .err;
     };
 

@@ -77,6 +77,7 @@ pub const TypedExpr = struct {
         integer: ast.IntegerExpression,
         wide_integer: ast.WideIntegerExpression,
         float: ast.FloatExpression,
+        double: TypedDoubleExpr,
         string: ast.StringExpression,
         identifier: TypedIdentifier,
         binary: TypedBinaryExpr,
@@ -95,6 +96,10 @@ pub const TypedExpr = struct {
         block_expr: TypedBlockExpr,
         prop_expr: TypedPropExpr,
     },
+};
+
+pub const TypedDoubleExpr = struct {
+    value: f64,
 };
 
 pub const TypedBlockExpr = struct {
