@@ -28,6 +28,7 @@ A quick reference for Iglot syntax to start writing code.
    - [If / else](#if--else)
    - [Loops](#loops)
    - [Break and return are expressions](#break-and-return-are-expressions)
+   - [Block expressions and prop](#block-expressions-and-prop)
 8. [Functions](#8-functions)
    - [Declaring](#declaring)
    - [Returning](#returning)
@@ -433,6 +434,106 @@ fn main() void: {
 ```
 
 Because they are expressions, `break` and `return` also work as the right side of [`or_else`](#diverging-with-or_else).
+
+### Block expressions and `prop`
+
+A block expression runs a block of statements and gives back a value. Name it with `|label|` and hand a value out with `prop |label| value;`.
+
+```iglot
+module main;
+
+fn pick(x :: int) int: {
+  return |a|: {
+    if x == 0: prop |a| 1;
+    prop |a| 2;
+  };
+}
+
+fn main() void: {
+  println#({ pick(0) });   -- 1
+  println#({ pick(3) });   -- 2
+}
+```
+
+`prop` is an expression of type `noreturn`, like `return`, `break` and `continue`. It jumps to the end of the block, so code after it on the same path never runs, and it can go anywhere a diverging expression is allowed.
+
+#### Nesting
+
+Blocks can nest, and `prop` can target any enclosing label, not just the innermost one:
+
+```iglot
+module main;
+
+fn nested(x :: int) int: {
+  return |outer|: {
+    v ::= |inner|: {
+      if x == 0: prop |outer| 7;   -- leaves both blocks
+      prop |inner| 1;
+    };
+    prop |outer| v + 99;
+  };
+}
+
+fn main() void: {
+  println#({ nested(0) });   -- 7
+  println#({ nested(3) });   -- 100
+}
+```
+
+#### `prop` with `or_else`
+
+Since `prop` is `noreturn`, it can be the right side of [`or_else`](#diverging-with-or_else). A `null` ends the block with a fallback value on the spot, and afterwards the variable is a plain, non-nullable type:
+
+```iglot
+module main;
+
+fn sum_or_default(a :: string, b :: string) int: {
+  return |r|: {
+    x ::= parse_to_int#(a) or_else prop |r| -1;   -- a isn't a number
+    y ::= parse_to_int#(b) or_else prop |r| -1;   -- b isn't a number
+    prop |r| x + y;
+  };
+}
+
+fn main() void: {
+  println#({ sum_or_default("1", "2") });     -- 3
+  println#({ sum_or_default("1", "nope") });  -- -1
+  println#({ sum_or_default("nope", "2") });  -- -1
+}
+```
+
+#### `prop` with loops
+
+A loop with no `break` can only be left through `prop`, which is what the block needs to count as yielding:
+
+```iglot
+module main;
+
+fn ask_age() int: {
+  return |age|: {
+    loop: {
+      n ::= parse_to_int#(prompt#("age: ")) or_else continue;
+      if n < 0: continue;
+      prop |age| n;
+    }
+  };
+}
+
+fn main() void: {
+  println#({ "age:", ask_age() });
+}
+```
+
+#### Rules
+
+- **Every path must yield or leave.** Each path through the body must end in `prop`, `return`, `break` or `continue`, otherwise: `block expression can reach its end without yielding a value`.
+- **A block must yield its own value.** A block with no `prop |its_own_label|` has nothing to give, so: `block expression never yields a value`.
+- **The type comes from context.** An expected type (a `return`, a typed declaration) decides the block's type. Otherwise it takes the type of the first `prop`, and every later `prop` must match.
+- **Literals adopt the expected type.** In a `double` or `?double` block, `prop |a| 0;` yields a `double`.
+- **`prop` only leaves the block.** Unlike `return`, it doesn't exit the function.
+- **Labels are unique.** A block can't reuse the label of an enclosing block.
+- **`prop` needs a block.** Using it outside one, or with an unknown label, is an error.
+- **`prop` can't carry `void`.**
 
 ---
 
