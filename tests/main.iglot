@@ -1,4 +1,10 @@
 module main;
-
+ 
 fn main() void: {
+  result ::= |r|: {
+    prop |r| 42;
+    println#({ "this never runs" });
+  };
+ 
+  println#({ result });
 }

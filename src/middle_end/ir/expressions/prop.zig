@@ -23,8 +23,15 @@ pub fn buildPropExpr(self: *IglotIR, allocator: std.mem.Allocator, p: *const typ
         .operands = &.{},
         .sema_type = p.sema_type,
         .data = .{ .branch_target = block.end_block.id },
-        .result = block.yield_dest,
+        .result = null,
     });
+
+    // `br` terminates the current block, so nothing else may be appended to it.
+    // The builder still lowers any statements written after `prop`, so we move
+    // it to a fresh block that nothing jumps to. That unreachable code lands
+    // here instead of running after the `br`.
+    const dead = try self.current_fn.newBlock(allocator, "prop.dead");
+    self.goToBlock(dead);
 
     // prop is noreturn
     return null;
