@@ -213,7 +213,9 @@ pub const IglotIR = struct {
             .struct_decl => {},
             .variable_declaration => |*v| {
                 const name = try self.symbolName(allocator, self.current_module, v.identifier.value);
-                const ref = try self.addGlobal(allocator, name, v.sema_type);
+
+                // already registered by hoistDeclaration
+                const ref = self.global_symtab.get(name) orelse unreachable;
 
                 const value_reg = try self.buildExpression(allocator, &v.value.*) orelse unreachable;
                 try self.emit(allocator, .{

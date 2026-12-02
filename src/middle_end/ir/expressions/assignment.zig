@@ -24,14 +24,30 @@ pub fn buildAssignmentExpr(ir: *IglotIR, allocator: std.mem.Allocator, a: *const
         },
         .identifier => |*i| {
             const rhs = try ir.buildExpression(allocator, a.value) orelse return null;
-            const ident = try ir.resolveIdentifier(allocator, i, a.assignee.sem_type);
+
+            if (ir.current_scope.resolve(i.value)) |reg| {
+                try ir.emit(allocator, .{
+                    .op = .mov,
+                    .sema_type = a.assignee.sem_type,
+                    .data = .none,
+                    .operands = try allocator.dupe(inst.VReg, &.{rhs}),
+                    .result = reg,
+                });
+                return rhs;
+            }
+
+            const symbol = if (ir.global_symtab.contains(i.value))
+                i.value
+            else
+                try ir.symbolName(allocator, ir.current_module, i.value);
+            const ref = ir.global_symtab.get(symbol) orelse unreachable; // sema rejects assigning to non-variables
 
             try ir.emit(allocator, .{
-                .op = .mov,
+                .op = .store_global,
                 .sema_type = a.assignee.sem_type,
-                .data = .none,
+                .data = .{ .global = ref },
                 .operands = try allocator.dupe(inst.VReg, &.{rhs}),
-                .result = ident.reg,
+                .result = null,
             });
 
             return rhs;
