@@ -3,7 +3,7 @@ module main;
 arr :: [5]int = {1,2,3,4,5};
 fn main() void: {
   println#(arr);
-  arr = {};
+  arr.[2] = 100;
   println#(arr);
 }
 
