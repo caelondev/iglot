@@ -13,6 +13,7 @@ A quick reference for Iglot syntax to start writing code.
    - [Nested imports](#nested-imports)
    - [Root imports](#root-imports)
    - [Aliases](#aliases)
+   - [Visibility](#visibility)
    - [Circular imports](#circular-imports)
    - [Module rules](#module-rules)
 
@@ -230,6 +231,58 @@ fn main() void: {
 ```
 
 The alias goes on the left, and the module path on the right. Once aliased, only the alias exists: after `import m :: math;` the name `math` is not bound. Aliases are also how you import two modules that share a last segment (`a/util` and `b/util`), since both would otherwise bind `util`.
+
+### Visibility
+
+Everything in a module is private by default. Use `pub:` to let other modules access a top-level declaration.
+
+```iglot
+module math;
+
+pub: fn double(n :: int) int: {
+  return helper(n);
+}
+
+-- private: only usable inside math
+fn helper(n :: int) int: {
+  return n * 2;
+}
+```
+
+To make several declarations public at once, wrap them in a block:
+
+```iglot
+module shapes;
+
+pub: {
+  struct Node: {
+    value :: int,
+    next :: ?Node,
+  }
+
+  global_flag :: const bool = true;
+}
+```
+
+Importing a module only exposes its public members:
+
+```iglot
+module main;
+
+import math;
+
+fn main() void: {
+  println#({ math.double(5) });
+  println#({ math.helper(5) }); -- error. "helper" is a private member of module "math"
+}
+```
+
+#### Rules:
+
+- `pub:` works on top-level statements
+- It is only allowed at the top level, not inside functions or other blocks
+- It cannot be nested inside another `pub:`
+- Private members can still be used freely within their own module
 
 ### Circular imports
 
