@@ -8,6 +8,8 @@ pub const IglotDiagnostic = struct {
     kind: Kind,
     annotations: []const Annotation = &.{},
 
+    pub const SourceFile = struct { path: []const u8, source: []const u8 };
+
     pub const Severity = enum {
         err,
         warning,
@@ -233,6 +235,7 @@ pub const IglotDiagnostic = struct {
     pub const Note = struct {
         span: ?tokens.Span = null,
         message: []const u8,
+        file: ?SourceFile = null,
     };
 
     pub const Help = struct {

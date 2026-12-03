@@ -18,12 +18,7 @@ pub fn renderDiagnostics(
     try writer.print(" {s} ", .{try dye.gray().bold().fmt("::", .{})});
     try diagnostic.kind.toMessage(writer);
     try writer.writeAll("\n");
-    try writer.print("  {s} {s}:{s}:{s}\n", .{
-        try dye.cyan().fmt("::", .{}),
-        file_path,
-        try dye.cyan().bold().fmt("{d}", .{diagnostic.span.line_start}),
-        try dye.cyan().bold().fmt("{d}", .{diagnostic.span.column_start}),
-    });
+    try writeLocation(writer, dye, file_path, diagnostic.span);
     try writer.writeAll("\n");
 
     try renderSnippet(writer, allocator, dye, source, diagnostic.span);
@@ -33,6 +28,21 @@ pub fn renderDiagnostics(
         try formatAnnotation(writer, allocator, dye, source, a);
         try writer.writeAll("\n");
     }
+}
+
+/// writes the `:: path:line:column` header.
+fn writeLocation(
+    writer: *std.Io.Writer,
+    dye: *InkDye.RuntimeChameleon,
+    file_path: []const u8,
+    span: Span,
+) !void {
+    try writer.print("  {s} {s}:{s}:{s}\n", .{
+        try dye.cyan().fmt("::", .{}),
+        file_path,
+        try dye.cyan().bold().fmt("{d}", .{span.line_start}),
+        try dye.cyan().bold().fmt("{d}", .{span.column_start}),
+    });
 }
 
 /// expands tabs so source columns line up with the rendered output.
@@ -325,7 +335,8 @@ fn formatSeverity(
     }
 }
 
-/// writes a `help` or `note` annotation.
+/// writes a `help` or `note` annotation. a note may point into another
+/// file, in which case that file's path and source are used.
 fn formatAnnotation(
     writer: *std.Io.Writer,
     allocator: std.mem.Allocator,
@@ -345,8 +356,11 @@ fn formatAnnotation(
 
             if (n.span) |s| {
                 try writer.writeAll("\n");
+                if (n.file) |f| try writeLocation(writer, dye, f.path, s);
                 try writer.writeAll("\n");
-                try renderSnippet(writer, allocator, dye, source, s);
+
+                const note_source = if (n.file) |f| f.source else source;
+                try renderSnippet(writer, allocator, dye, note_source, s);
             }
         },
     }

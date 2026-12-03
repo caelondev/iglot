@@ -59,6 +59,7 @@ const TopLevelItem = struct {
 pub const ModuleScope = struct {
     id: u32,
     name: []const u8,
+    diagnostic_src_file: IglotDiagnostic.SourceFile,
     values: std.StringHashMapUnmanaged(*TypeEntry) = .empty, // fns, top-level vars
     types: std.StringHashMapUnmanaged(*TypeEntry) = .empty, // structs
     type_table: tt.TypeTable = undefined,
@@ -146,7 +147,14 @@ pub const IglotSemanticAnalyzer = struct {
 
     pub fn declareModule(self: *Self, allocator: std.mem.Allocator, mod: IglotModule) !void {
         const scope = try allocator.create(ModuleScope);
-        scope.* = .{ .id = mod.id, .name = mod.program.module_header.name };
+        scope.* = .{
+            .id = mod.id,
+            .name = mod.program.module_header.name,
+            .diagnostic_src_file = .{
+                .path = mod.path,
+                .source = mod.source,
+            },
+        };
         scope.type_table = try .init(allocator);
         try self.modules.put(allocator, mod.id, scope);
 
@@ -813,6 +821,7 @@ pub const IglotSemanticAnalyzer = struct {
                     .note = .{
                         .message = "member declared here",
                         .span = entry.span,
+                        .file = target.diagnostic_src_file,
                     },
                 },
             });
