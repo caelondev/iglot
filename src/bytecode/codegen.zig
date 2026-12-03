@@ -205,9 +205,45 @@ pub const IglotCodegen = struct {
         return pc;
     }
 
+    fn isContiguous(ops: []const IrVReg) bool {
+        if (ops.len < 2) return true;
+        for (ops[1..], 1..) |op, i| {
+            if (op.id != ops[0].id + i) return false;
+        }
+        return true;
+    }
+
+    /// number of `mov`s genPackBase will emit for these operands.
+    /// must match genPackBase exactly, since computeBlockStarts relies on it.
+    fn packCopies(ops: []const IrVReg) u32 {
+        if (ops.len == 0 or isContiguous(ops)) return 0;
+        return @intCast(ops.len);
+    }
+
+    /// returns the first register of the operand range, copying the operands
+    /// into the scratch window first if they aren't already consecutive.
+    fn genPackBase(self: *Self, allocator: std.mem.Allocator, ops: []const IrVReg) !u16 {
+        if (ops.len == 0) return self.window_base;
+
+        if (isContiguous(ops)) {
+            for (ops) |op| _ = try self.reg(op); // keeps reg_count accurate
+            return try self.reg(ops[0]);
+        }
+
+        const count: u16 = @intCast(ops.len);
+        const window = self.window_base;
+        if (@as(u32, window) + count >= bc.no_reg) return error.RegisterLimitExceeded;
+        self.reg_count = @max(self.reg_count, window + count);
+
+        for (ops, 0..) |op, i| {
+            try self.emit(allocator, .rr(.ig_mov, window + @as(u16, @intCast(i)), try self.reg(op)));
+        }
+        return window;
+    }
+
     fn instructionCount(ins: IrInstruction, next: ?u32) u32 {
-        if (ins.op == .array_pack) return 1 + @as(u32, @intCast(ins.operands.len));
-        if (ins.op == .struct_pack) return 2 + @as(u32, @intCast(ins.operands.len));
+        if (ins.op == .array_pack) return 1 + packCopies(ins.operands);
+        if (ins.op == .struct_pack) return 2 + packCopies(ins.operands);
 
         return switch (ins.data) {
             .branch_target => |t| if (next == t.id) 0 else 1,
@@ -253,28 +289,13 @@ pub const IglotCodegen = struct {
     }
 
     fn genArrayPack(self: *Self, allocator: std.mem.Allocator, inst: IrInstruction) !void {
-        const count: u16 = @intCast(inst.operands.len);
-        const window = self.window_base;
-        if (@as(u32, window) + count >= bc.no_reg) return error.RegisterLimitExceeded;
-        self.reg_count = @max(self.reg_count, window + count);
-
-        for (inst.operands, 0..) |elem, i| {
-            try self.emit(allocator, .rr(.ig_mov, window + @as(u16, @intCast(i)), try self.reg(elem)));
-        }
-        try self.emit(allocator, .rrr(.ig_array_pack, try self.reg(inst.result.?), window, count));
+        const base = try self.genPackBase(allocator, inst.operands);
+        try self.emit(allocator, .rrr(.ig_array_pack, try self.reg(inst.result.?), base, @intCast(inst.operands.len)));
     }
 
     fn genStructPack(self: *Self, allocator: std.mem.Allocator, inst: IrInstruction) !void {
-        const count: u16 = @intCast(inst.operands.len);
-        const window = self.window_base;
-        if (@as(u32, window) + count >= bc.no_reg) return error.RegisterLimitExceeded;
-        self.reg_count = @max(self.reg_count, window + count);
-
-        for (inst.operands, 0..) |field, i| {
-            try self.emit(allocator, .rr(.ig_mov, window + @as(u16, @intCast(i)), try self.reg(field)));
-        }
-
-        try self.emit(allocator, .rr(.ig_struct_pack, try self.reg(inst.result.?), window));
+        const base = try self.genPackBase(allocator, inst.operands);
+        try self.emit(allocator, .rr(.ig_struct_pack, try self.reg(inst.result.?), base));
         try self.emit(allocator, .i(.ig_extra, inst.data.struct_desc));
     }
 };
