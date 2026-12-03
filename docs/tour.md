@@ -107,7 +107,7 @@ module math;
 -- math.iglot
 module math;
 
-fn add(a :: int, b :: int) int: {
+pub: fn add(a :: int, b :: int) int: {
   return a + b;
 }
 ```
@@ -144,7 +144,7 @@ Structs can be imported too, and used as types through the module name:
 -- math.iglot
 module math;
 
-struct Node: {
+pub: struct Node: {
   value :: int,
   next :: ?Node,
 }
@@ -196,7 +196,7 @@ module arithmetic;
 
 import @/utils/printer;   -- always resolves from the root
 
-fn sum_of(a :: int, b :: int) void: {
+pub: fn sum_of(a :: int, b :: int) void: {
   printer.format("sum:", a + b);
 }
 ```
