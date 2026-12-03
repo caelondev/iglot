@@ -42,11 +42,13 @@ pub const TypedVariableDeclaration = struct {
     identifier: ast.IdentifierExpression,
     sema_type: tt.SemaType,
     value: *TypedExpr,
+    is_public: bool = false,
 };
 
 pub const TypedStructDeclarationStatement = struct {
     name: ast.IdentifierExpression,
     fields: []tt.SemaType.Struct.Field,
+    is_public: bool = false,
 };
 
 pub const TypedStructInitializationExpression = struct {
@@ -164,6 +166,7 @@ pub const TypedFunctionDeclarationStatement = struct {
     parameters: []TypedFunctionParameter,
     body: TypedBlockStatement,
     return_type: tt.SemaType,
+    is_public: bool = false,
     span: tokens.Span,
 };
 

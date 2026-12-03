@@ -42,6 +42,7 @@ const FunctionContext = struct {
 const GlobalInfo = struct {
     stmt: *const ast.Statement,
     module: IglotModule,
+    is_public: bool,
     state: enum { unresolved, resolving, done, failed } = .unresolved,
 };
 
@@ -50,21 +51,33 @@ pub const OrderedGlobal = struct {
     stmt: *typed_ast.TypedStmt,
 };
 
+const TopLevelItem = struct {
+    stmt: *const ast.Statement,
+    is_public: bool,
+};
+
 pub const ModuleScope = struct {
     id: u32,
     name: []const u8,
-    values: std.StringHashMapUnmanaged(TypeEntry) = .empty, // fns, top-level vars
-    types: std.StringHashMapUnmanaged(TypeEntry) = .empty, // structs
+    values: std.StringHashMapUnmanaged(*TypeEntry) = .empty, // fns, top-level vars
+    types: std.StringHashMapUnmanaged(*TypeEntry) = .empty, // structs
     type_table: tt.TypeTable = undefined,
     imports: std.StringHashMapUnmanaged(*ModuleScope) = .empty,
     body: std.ArrayList(typed_ast.TypedStmt) = .empty,
     globals: std.StringHashMapUnmanaged(*GlobalInfo) = .empty,
+    items: std.ArrayList(TopLevelItem) = .empty,
 };
 
 const ModuleAccess = union(enum) {
     not_module,
     failed,
     ok: *typed_ast.TypedExpr,
+};
+
+pub const ModuleTypeAccess = union(enum) {
+    ok: tt.SemaType,
+    failed,
+    not_module,
 };
 
 pub const BlockExpressionContext = struct {
@@ -142,15 +155,20 @@ pub const IglotSemanticAnalyzer = struct {
 
         try self.initBuiltinIdentifiers(allocator);
         try builtins.initBuiltinTypes(allocator);
+        try self.collectTopLevel(allocator, scope, mod.program.body);
 
-        for (mod.program.body) |*s| {
+        for (scope.items.items) |*i| {
+            const s = i.stmt;
             if (s.kind != .struct_decl) continue;
             try self.hoistDeclaration(allocator, s) orelse continue;
             const decl = s.kind.struct_decl;
+            const entry = self.type_table.lookupTypeCurrentScope(decl.name.value).?;
+            entry.is_public = i.is_public;
             try scope.types.put(allocator, decl.name.value, self.type_table.lookupTypeCurrentScope(decl.name.value).?);
         }
 
-        for (mod.program.body) |*s| {
+        for (scope.items.items) |*i| {
+            const s = i.stmt;
             if (s.kind != .variable_declaration) continue;
             const name = s.kind.variable_declaration.identifier.value;
             if (scope.globals.contains(name)) {
@@ -158,7 +176,7 @@ pub const IglotSemanticAnalyzer = struct {
                 continue;
             }
             const g = try allocator.create(GlobalInfo);
-            g.* = .{ .stmt = s, .module = mod };
+            g.* = .{ .stmt = s, .module = mod, .is_public = i.is_public };
             try scope.globals.put(allocator, name, g);
         }
     }
@@ -184,16 +202,20 @@ pub const IglotSemanticAnalyzer = struct {
         const scope = self.enter(mod);
         defer self.leave(scope);
 
-        for (mod.program.body) |*s| {
+        for (scope.items.items) |*i| {
+            const s = i.stmt;
             if (s.kind != .struct_decl) continue;
-            const typed = try self.scanTopLevelStatement(allocator, s) orelse continue;
+            const typed = try self.scanTopLevelStatement(allocator, i.stmt, i.is_public) orelse continue;
             try scope.body.append(allocator, typed);
         }
 
-        for (mod.program.body) |*s| {
+        for (scope.items.items) |*i| {
+            const s = i.stmt;
             if (s.kind != .function_decl) continue;
             try self.hoistDeclaration(allocator, s) orelse continue;
             const decl = s.kind.function_decl;
+            const entry = self.type_table.lookupCurrentScope(decl.identifier.value).?;
+            entry.is_public = i.is_public;
             try scope.values.put(allocator, decl.identifier.value, self.type_table.lookupCurrentScope(decl.identifier.value).?);
         }
     }
@@ -202,7 +224,8 @@ pub const IglotSemanticAnalyzer = struct {
         const scope = self.enter(mod);
         defer self.leave(scope);
 
-        for (mod.program.body) |*s| {
+        for (scope.items.items) |*i| {
+            const s = i.stmt;
             if (s.kind != .variable_declaration) continue;
             _ = try self.resolveIfGlobal(allocator, scope, s.kind.variable_declaration.identifier.value, s.span);
         }
@@ -213,11 +236,12 @@ pub const IglotSemanticAnalyzer = struct {
         defer self.leave(scope);
 
         var found_main = false;
-        for (mod.program.body) |*s| {
+        for (scope.items.items) |*i| {
+            const s = i.stmt;
             if (s.kind != .function_decl) continue;
             if (std.mem.eql(u8, s.kind.function_decl.identifier.value, "main"))
                 found_main = true;
-            const typed = try scanTopLevelStatement(self, allocator, s) orelse continue;
+            const typed = try scanTopLevelStatement(self, allocator, s, i.is_public) orelse continue;
             try scope.body.append(allocator, typed);
         }
 
@@ -271,7 +295,7 @@ pub const IglotSemanticAnalyzer = struct {
         defer self.block_expr_stack = blocks;
 
         const typed = try allocator.create(typed_ast.TypedStmt);
-        typed.* = try self.scanTopLevelStatement(allocator, g.stmt) orelse {
+        typed.* = try self.scanTopLevelStatement(allocator, g.stmt, g.is_public) orelse {
             g.state = .failed;
             return false;
         };
@@ -281,6 +305,12 @@ pub const IglotSemanticAnalyzer = struct {
 
         try self.global_order.append(allocator, .{ .module_id = target.id, .stmt = typed });
         g.state = .done;
+
+        if (self.type_table.lookupCurrentScope(name)) |e| {
+            var entry = e;
+            entry.is_public = g.is_public;
+            try target.values.put(allocator, name, entry);
+        }
         return true;
     }
 
@@ -301,7 +331,7 @@ pub const IglotSemanticAnalyzer = struct {
         } };
     }
 
-    fn hoistDeclaration(self: *Self, allocator: std.mem.Allocator, stmt: *ast.Statement) !?void {
+    fn hoistDeclaration(self: *Self, allocator: std.mem.Allocator, stmt: *const ast.Statement) !?void {
         switch (stmt.kind) {
             .function_decl => |*f| {
                 if (self.type_table.lookupCurrentScope(f.identifier.value)) |existing| {
@@ -378,20 +408,23 @@ pub const IglotSemanticAnalyzer = struct {
         }
     }
 
-    fn scanTopLevelStatement(self: *Self, allocator: std.mem.Allocator, stmt: *const ast.Statement) !?typed_ast.TypedStmt {
+    fn scanTopLevelStatement(self: *Self, allocator: std.mem.Allocator, stmt: *const ast.Statement, is_public: bool) !?typed_ast.TypedStmt {
         switch (stmt.kind) {
             .variable_declaration => |*v| {
-                const decl = try validateVariableDeclaration(self, allocator, v) orelse return null;
+                var decl = try validateVariableDeclaration(self, allocator, v) orelse return null;
+                decl.is_public = is_public;
                 return .{
                     .variable_declaration = decl,
                 };
             },
             .struct_decl => |*s| {
-                const decl = try validateStructDeclaration(self, allocator, s) orelse return null;
+                var decl = try validateStructDeclaration(self, allocator, s) orelse return null;
+                decl.is_public = is_public;
                 return .{ .struct_decl = decl };
             },
             .function_decl => |*f| {
-                const decl = try validateFunctionDeclaration(self, allocator, f) orelse return null;
+                var decl = try validateFunctionDeclaration(self, allocator, f) orelse return null;
+                decl.is_public = is_public;
 
                 if (std.mem.eql(u8, decl.identifier.value, "main")) {
                     try self.validateMainFunctionSigniture(allocator, decl) orelse return null;
@@ -400,15 +433,51 @@ pub const IglotSemanticAnalyzer = struct {
                     .function_decl = decl,
                 };
             },
-            else => {
-                try self.reportError(allocator, .{
-                    .kind = .IllegalTopLevelStatement,
-                    .span = stmt.span,
-                });
-
-                return null;
-            },
+            else => unreachable, // collectTopLevel should error
         }
+    }
+
+    fn isDeclaration(stmt: *const ast.Statement) bool {
+        return switch (stmt.kind) {
+            .function_decl, .struct_decl, .variable_declaration => true,
+            else => false,
+        };
+    }
+
+    fn collectTopLevel(self: *Self, allocator: std.mem.Allocator, scope: *ModuleScope, body: []const ast.Statement) !void {
+        for (body) |*s| {
+            switch (s.kind) {
+                .visibility_stmt => |*v| switch (v.body.kind) {
+                    .scoped => |*sc| for (sc.statements) |*inner|
+                        try self.collectPublic(allocator, scope, inner),
+                    else => try self.collectPublic(allocator, scope, v.body),
+                },
+                else => if (isDeclaration(s)) {
+                    try scope.items.append(allocator, .{ .stmt = s, .is_public = false });
+                } else {
+                    try self.reportError(allocator, .{ .kind = .IllegalTopLevelStatement, .span = s.span });
+                },
+            }
+        }
+    }
+
+    fn collectPublic(self: *Self, allocator: std.mem.Allocator, scope: *ModuleScope, stmt: *const ast.Statement) !void {
+        if (stmt.kind == .visibility_stmt) {
+            try self.reportError(allocator, .{
+                .kind = .NestedVisibility,
+                .span = stmt.span,
+            });
+            return;
+        }
+        if (!isDeclaration(stmt)) {
+            try self.reportError(allocator, .{
+                .kind = .VisibilityOnNonDeclaration,
+                .span = stmt.span,
+            });
+            return;
+        }
+
+        try scope.items.append(allocator, .{ .is_public = true, .stmt = stmt });
     }
 
     pub fn initBuiltinIdentifiers(self: *Self, allocator: std.mem.Allocator) !void {
@@ -466,6 +535,10 @@ pub const IglotSemanticAnalyzer = struct {
             .scoped => |s| {
                 const scoped = try self.validateScopedStatement(allocator, &s) orelse return null;
                 return .{ .scoped = scoped };
+            },
+            .visibility_stmt => {
+                try self.reportError(allocator, .{ .kind = .VisibilityOutsideTopLevel, .span = stmt.span });
+                return null;
             },
             .struct_decl => unreachable,
             .switch_stmt => unreachable,
@@ -734,6 +807,48 @@ pub const IglotSemanticAnalyzer = struct {
             return .failed;
         };
 
+        if (!entry.is_public) {
+            const annotations = try allocator.dupe(IglotDiagnostic.Annotation, &.{
+                .{
+                    .note = .{
+                        .message = "member declared here",
+                        .span = entry.span,
+                    },
+                },
+            });
+            try self.reportError(allocator, .{
+                .kind = .{
+                    .PrivateModuleMember = .{
+                        .module = target.name,
+                        .name = member,
+                    },
+                },
+                .span = m.property.ident.span,
+                .annotations = annotations,
+            });
+
+            // we poison the entire access
+            const node = try allocator.create(typed_ast.TypedExpr);
+            node.* = .{
+                .span = span,
+                .sem_type = .err,
+                .place = .{
+                    .place = .{
+                        .mutability = entry.mutability,
+                        .root = .{ .name = member, .span = span },
+                    },
+                },
+                .kind = .{
+                    .module_ref = .{
+                        .module_id = target.id,
+                        .name = member,
+                    },
+                },
+            };
+
+            return .{ .ok = node };
+        }
+
         const node = try allocator.create(typed_ast.TypedExpr);
         node.* = .{
             .span = span,
@@ -753,12 +868,6 @@ pub const IglotSemanticAnalyzer = struct {
         };
         return .{ .ok = node };
     }
-
-    pub const ModuleTypeAccess = union(enum) {
-        ok: tt.SemaType,
-        failed,
-        not_module,
-    };
 
     pub fn resolveModuleType(
         self: *Self,
@@ -787,6 +896,30 @@ pub const IglotSemanticAnalyzer = struct {
             });
             return .failed;
         };
+
+        if (!entry.is_public) {
+            const annotations = try allocator.dupe(IglotDiagnostic.Annotation, &.{
+                .{
+                    .note = .{
+                        .message = "member declared here",
+                        .span = entry.span,
+                    },
+                },
+            });
+            try self.reportError(allocator, .{
+                .kind = .{
+                    .PrivateModuleMember = .{
+                        .module = target.name,
+                        .name = member,
+                    },
+                },
+                .span = m.property.span,
+                .annotations = annotations,
+            });
+
+            // we poison the entire access
+            return .{ .ok = .err };
+        }
 
         return .{ .ok = entry.sem_type };
     }

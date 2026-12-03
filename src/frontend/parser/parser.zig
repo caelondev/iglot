@@ -200,6 +200,10 @@ pub const statements = [_]Statement{
         .token_kind = .@"switch",
         .callback = @import("statements/switch_statement.zig").parseSwitchStatement,
     },
+    .{
+        .token_kind = .@"pub",
+        .callback = @import("statements/visibility_stmt.zig").parseVisibilityStatement,
+    },
 };
 
 pub const IglotParser = struct {

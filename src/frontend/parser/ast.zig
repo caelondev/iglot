@@ -152,6 +152,7 @@ pub const Statement = struct {
         loop: LoopStatement,
         struct_decl: StructDeclarationStatement,
         switch_stmt: SwitchStatement,
+        visibility_stmt: VisibilityStatement,
     },
 };
 
@@ -351,4 +352,9 @@ pub const SwitchStatement = struct {
         body: ScopedStatement,
         span: tokens.Span,
     };
+};
+
+pub const VisibilityStatement = struct {
+    body: *Statement,
+    span: tokens.Span,
 };

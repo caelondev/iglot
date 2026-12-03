@@ -1,10 +1,26 @@
 module main;
 
-arr :: [5]int = {1,2,3,4,5};
-fn main() void: {
-  println#(arr);
-  arr.[2] = 100;
-  println#(arr);
+import math;
+
+pub: {
+  struct Node: {
+    value :: int,
+    next :: ?Node,
+  }
+
+  global_flag :: const bool = true;
 }
 
-fn call() int: { return 0; }
+pub: fn is_odd(n :: int) bool: {
+  if n == 0: {
+    return false;
+  }
+
+  return math.is_even(n - 1);
+}
+
+pub: fn main() void: {
+  println#({ math.is_even(10) });
+  println#({ is_odd(7) });
+  println#({ is_odd(4) });
+}

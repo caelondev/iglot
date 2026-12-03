@@ -355,6 +355,7 @@ pub const TypeEntry = struct {
     span: Span,
     mutability: ast.TypeExpression.Mutability,
     is_builtin: bool = false,
+    is_public: bool = false,
 
     /// initializer expression for this symbol. only populated for constant
     /// declarations, since those are the only ones with a compile-time value
@@ -369,7 +370,7 @@ pub const TypeEntry = struct {
 pub const TypeTable = struct {
     scopes: std.ArrayList(Scope),
 
-    const SymbolTable = std.StringHashMapUnmanaged(TypeEntry);
+    const SymbolTable = std.StringHashMapUnmanaged(*TypeEntry);
 
     /// both maps live in one scope so they can't desync.
     const Scope = struct {
@@ -410,14 +411,16 @@ pub const TypeTable = struct {
 
     /// values: variables, params, functions.
     pub fn declareIdentifier(self: *Self, allocator: std.mem.Allocator, identifier: []const u8, entry: TypeEntry) !void {
-        try self.current().values.put(allocator, identifier, entry);
+        const e = try allocator.create(TypeEntry);
+        e.* = entry;
+        try self.current().values.put(allocator, identifier, e);
     }
 
-    pub fn lookupCurrentScope(self: *Self, identifier: []const u8) ?TypeEntry {
+    pub fn lookupCurrentScope(self: *Self, identifier: []const u8) ?*TypeEntry {
         return self.current().values.get(identifier);
     }
 
-    pub fn lookupIdentifier(self: *Self, identifier: []const u8) ?TypeEntry {
+    pub fn lookupIdentifier(self: *Self, identifier: []const u8) ?*TypeEntry {
         var i = self.scopes.items.len;
         while (i > 0) {
             i -= 1;
@@ -429,14 +432,16 @@ pub const TypeTable = struct {
     /// types: struct declarations. resolved by type expressions only,
     /// so they never see variables.
     pub fn declareType(self: *Self, allocator: std.mem.Allocator, identifier: []const u8, entry: TypeEntry) !void {
-        try self.current().types.put(allocator, identifier, entry);
+        const e = try allocator.create(TypeEntry);
+        e.* = entry;
+        try self.current().types.put(allocator, identifier, e);
     }
 
-    pub fn lookupTypeCurrentScope(self: *Self, identifier: []const u8) ?TypeEntry {
+    pub fn lookupTypeCurrentScope(self: *Self, identifier: []const u8) ?*TypeEntry {
         return self.current().types.get(identifier);
     }
 
-    pub fn lookupType(self: *Self, identifier: []const u8) ?TypeEntry {
+    pub fn lookupType(self: *Self, identifier: []const u8) ?*TypeEntry {
         var i = self.scopes.items.len;
         while (i > 0) {
             i -= 1;

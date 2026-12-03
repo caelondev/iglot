@@ -18,87 +18,67 @@ pub fn validateCallExpr(
     c: *const ast.CallExpression,
     span: Span,
 ) anyerror!?*typed_ast.TypedExpr {
-    const resolved = try resolveCallee(sema, allocator, c) orelse return null;
+    const resolved = try resolveCallee(sema, allocator, c);
+    const callee_type = resolved.callee.sem_type;
+    const callee_fn = if (callee_type == .function) callee_type.function else null;
 
-    if (resolved.callee.sem_type != .function) {
+    if (callee_fn == null and callee_type != .err) {
         try sema.reportError(allocator, .{
             .span = span,
-            .kind = .{
-                .NonCallableCallee = .{
-                    .callee_type = resolved.callee.sem_type,
-                },
-            },
+            .kind = .{ .NonCallableCallee = .{ .callee_type = callee_type } },
         });
-
-        return null;
     }
 
-    const callee_fn = resolved.callee.sem_type.function;
+    const params: []const *tt.SemaType = if (callee_fn) |f| f.parameters else &.{};
 
-    if (callee_fn.parameters.len > c.arguments.len) {
-        try sema.reportError(allocator, .{
-            .span = span,
-            .kind = .{
-                .TooFewArguments = .{
-                    .expected = callee_fn.parameters.len,
-                    .found = c.arguments.len,
-                },
-            },
-        });
-
-        return null;
-    }
-
-    if (callee_fn.parameters.len < c.arguments.len) {
-        try sema.reportError(allocator, .{
-            .span = span,
-            .kind = .{
-                .TooManyArguments = .{
-                    .expected = callee_fn.parameters.len,
-                    .found = c.arguments.len,
-                },
-            },
-        });
-
-        return null;
-    }
-
-    var arg_sem_types: std.ArrayList(*typed_ast.TypedExpr) = .empty;
-
-    for (c.arguments, callee_fn.parameters) |a, param| {
-        const arg = try sema.validateExpression(allocator, a, a.span, param.*) orelse return null;
-
-        if (!param.accepts(arg.sem_type)) {
+    if (callee_fn != null) {
+        if (params.len > c.arguments.len) {
             try sema.reportError(allocator, .{
-                .span = arg.span,
-                .kind = .{
-                    .TypeMismatch = .{
-                        .expected = param.*,
-                        .found = arg.sem_type,
-                    },
-                },
+                .span = span,
+                .kind = .{ .TooFewArguments = .{ .expected = params.len, .found = c.arguments.len } },
             });
+        } else if (params.len < c.arguments.len) {
+            try sema.reportError(allocator, .{
+                .span = span,
+                .kind = .{ .TooManyArguments = .{ .expected = params.len, .found = c.arguments.len } },
+            });
+        }
+    }
 
-            return null;
+    var args: std.ArrayList(*typed_ast.TypedExpr) = .empty;
+    for (c.arguments, 0..) |a, i| {
+        const expected: ?tt.SemaType = if (i < params.len) params[i].* else null;
+
+        const arg = try sema.validateExpression(allocator, a, a.span, expected) orelse
+            try poisonedExpr(allocator, a.span);
+
+        if (expected) |param| {
+            if (!param.accepts(arg.sem_type)) {
+                try sema.reportError(allocator, .{
+                    .span = arg.span,
+                    .kind = .{ .TypeMismatch = .{ .expected = param, .found = arg.sem_type } },
+                });
+            }
         }
 
-        try arg_sem_types.append(allocator, arg);
+        try args.append(allocator, arg);
     }
+
+    const return_type: tt.SemaType = if (callee_fn) |f| f.return_type.* else .err;
 
     const node = try allocator.create(typed_ast.TypedExpr);
     node.* = .{
         .span = span,
-        .sem_type = callee_fn.return_type.*,
+        .sem_type = return_type,
         .kind = .{
             .call = .{
                 .callee = resolved.callee,
                 .callee_kind = resolved.callee_kind,
-                .arguments = try arg_sem_types.toOwnedSlice(allocator),
-                .sema_type = callee_fn.return_type.*,
+                .arguments = try args.toOwnedSlice(allocator),
+                .sema_type = return_type,
             },
         },
     };
-
     return node;
 }
 
@@ -106,10 +86,11 @@ fn resolveCallee(
     sema: *IglotSemanticAnalyzer,
     allocator: std.mem.Allocator,
     c: *const ast.CallExpression,
-) anyerror!?ResolvedCallee {
+) anyerror!ResolvedCallee {
     switch (c.callee_kind) {
         .defined => {
-            const callee = try sema.validateExpression(allocator, c.callee, c.callee.span, null) orelse return null;
+            const callee = try sema.validateExpression(allocator, c.callee, c.callee.span, null) orelse
+                try poisonedExpr(allocator, c.callee.span);
             return .{ .callee = callee, .callee_kind = .defined };
         },
         .builtin => {
@@ -123,17 +104,27 @@ fn resolveCallee(
                     .span = c.callee.span,
                     .kind = .{ .UndefinedBuiltin = .{ .identifier = name } },
                 });
-                return null;
+                return .{ .callee = try poisonedExpr(allocator, c.callee.span), .callee_kind = .builtin };
             };
-            const builtin_fn_st = try builtins.table[idx].semaType(allocator);
+            const builtin_fn = try builtins.table[idx].semaType(allocator);
 
             const node = try allocator.create(typed_ast.TypedExpr);
             node.* = .{
                 .span = c.callee.span,
-                .sem_type = .{ .function = builtin_fn_st.function },
+                .sem_type = .{ .function = builtin_fn.function },
                 .kind = .{ .identifier = .{ .value = name, .mutability = .function } },
             };
             return .{ .callee = node, .callee_kind = .builtin };
         },
     }
+}
+
+fn poisonedExpr(allocator: std.mem.Allocator, span: Span) !*typed_ast.TypedExpr {
+    const node = try allocator.create(typed_ast.TypedExpr);
+    node.* = .{
+        .span = span,
+        .sem_type = .err,
+        .kind = .{ .identifier = .{ .value = "<error>", .mutability = .constant } },
+    };
+    return node;
 }

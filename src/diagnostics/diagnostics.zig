@@ -115,6 +115,10 @@ pub const IglotDiagnostic = struct {
         BlockExprFallsThrough,
         IllegalPropagation,
         NoMainEntryPoint,
+        NestedVisibility,
+        VisibilityOnNonDeclaration,
+        VisibilityOutsideTopLevel,
+        PrivateModuleMember: struct { module: []const u8, name: []const u8 },
 
         pub fn toMessage(self: Kind, writer: *std.Io.Writer) !void {
             switch (self) {
@@ -213,6 +217,10 @@ pub const IglotDiagnostic = struct {
                 .IllegalPropagation => try writer.writeAll("cannot propagate a value outside a block expression"),
                 .NoMainEntryPoint => try writer.writeAll("module \"main\" must have a main function"),
                 .GlobalCycle => |g| try writer.print("global \"{s}\" depends on its own value", .{g.name}),
+                .NestedVisibility => try writer.writeAll("\"pub:\" cannot be nested inside another \"pub:\""),
+                .VisibilityOnNonDeclaration => try writer.writeAll("only top level declarations can be made public"),
+                .VisibilityOutsideTopLevel => try writer.writeAll("\"pub:\" is only allowed at the top level"),
+                .PrivateModuleMember => |p| try writer.print("\"{s}\" is a private member of module \"{s}\"", .{ p.name, p.module }),
             }
         }
     };
