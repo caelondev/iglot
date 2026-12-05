@@ -1,21 +1,6 @@
 module main;
 
 fn main() void: {
-  arr ::= reverse_array({ 1,2,3,4,5 });
-  println#(arr);
-}
-
-fn reverse_array(arr :: [5]int) [5]int: {
-  i ::= 5;
-  start ::= 0;
-  new_arr :: [5]int = {};
-
-  while i > 0: {
-    i = i - 1;
-
-    new_arr.[start] = arr.[i];
-    start = start + 1;
-  }
-
-  return new_arr;
+  arr ::= [_]int{ 1,2,3,4,5 };
+  println#({ arr.count });
 }

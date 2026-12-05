@@ -52,6 +52,7 @@ pub fn exprNever(e: *const typed_ast.TypedExpr) bool {
         .block_expr => |b| return !b.yields,
 
         .member => |m| return exprNever(m.object),
+        .builtin_member => |m| return exprNever(m.object),
         .null_unwrap => |n| return exprNever(n.left),
         .unary => |u| return exprNever(u.rhs),
         .index => |i| {
@@ -137,6 +138,7 @@ pub fn exprCanBreak(e: *const typed_ast.TypedExpr) bool {
         => return false,
 
         .member => |m| return exprCanBreak(m.object),
+        .builtin_member => |b| return exprCanBreak(b.object),
         .null_unwrap => |n| return exprCanBreak(n.left),
         .unary => |u| return exprCanBreak(u.rhs),
         .prop_expr => |p| return exprCanBreak(p.value),

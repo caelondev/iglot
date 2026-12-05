@@ -98,6 +98,7 @@ pub const TypedExpr = struct {
         return_expr: TypedReturnExpression,
         block_expr: TypedBlockExpr,
         prop_expr: TypedPropExpr,
+        builtin_member: TypedBuiltinMember,
     },
 };
 
@@ -195,4 +196,11 @@ pub const TypedWhileStatement = struct {
     condition: *TypedExpr,
     body: *TypedStmt,
     span: tokens.Span,
+};
+
+pub const BuiltinMember = enum { count };
+
+pub const TypedBuiltinMember = struct {
+    object: *TypedExpr,
+    member: BuiltinMember,
 };

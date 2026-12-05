@@ -7,7 +7,7 @@ pub const SemaArraySize = union(enum) {
     infer,
     unknown, // const-eval failed, error already reported
     known: u64,
-    unbounded, // unsed by builtin functions
+    unbounded, // used by builtin functions
 
     pub fn compatible(a: SemaArraySize, b: SemaArraySize) bool {
         return switch (a) {
@@ -42,7 +42,7 @@ pub const SemaType = union(enum) {
     any,
 
     // poison type for error recovery so `eql`
-    // wont report again.
+    // and `accepts` wont report again.
     err,
 
     // special type used for error messages

@@ -59,6 +59,27 @@ pub fn validateMemberExpr(
         return node;
     }
 
+    if (obj.sem_type == .array) {
+        if (std.meta.stringToEnum(typed_ast.BuiltinMember, m.property.ident.value)) |member| {
+            switch (member) {
+                .count => switch (obj.sem_type.array.size) {
+                    .known => {},
+                    .unknown => return null,
+                    .infer, .unbounded => std.debug.panic("array.count: unresolved size", .{}),
+                },
+            }
+
+            const node = try allocator.create(typed_ast.TypedExpr);
+            node.* = .{
+                .kind = .{ .builtin_member = .{ .object = obj, .member = member } },
+                .span = span,
+                .place = .value,
+                .sem_type = .int,
+            };
+            return node;
+        }
+    }
+
     const struct_type: *tt.SemaType.Struct = switch (obj.sem_type) {
         .@"struct" => |s| s,
         .err => return null,

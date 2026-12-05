@@ -272,6 +272,26 @@ pub const IglotIR = struct {
 
             .struct_init => |*s| try buildStructInitExpr(self, allocator, s, sema_type),
             .member => |*m| try buildMemberExpr(self, allocator, m),
+            .builtin_member => |*m| blk: {
+                const dest = self.current_fn.newVReg();
+                _ = try self.buildExpression(allocator, m.object) orelse return null;
+
+                switch (m.member) {
+                    .count => {
+                        // sema guarantees resolve array size
+                        const size = m.object.sem_type.array.size.known;
+                        try self.emit(allocator, .{
+                            .data = .{ .constant = .{ .int = @intCast(size) } },
+                            .op = .const_int,
+                            .operands = &.{},
+                            .result = dest,
+                            .sema_type = .int,
+                        });
+                    },
+                }
+
+                break :blk dest;
+            },
             .null_unwrap => |*n| try buildNullUnwrapExpr(self, allocator, n),
             .module_ref => |*mr| (try self.resolveModuleRef(allocator, mr, sema_type)).reg,
             .break_expr => |*b| try buildBreakExpr(self, allocator, b) orelse return null,
