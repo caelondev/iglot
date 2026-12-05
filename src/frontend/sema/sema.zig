@@ -549,6 +549,7 @@ pub const IglotSemanticAnalyzer = struct {
                 return null;
             },
             .struct_decl => unreachable,
+            .while_stmt => unreachable,
             .switch_stmt => unreachable,
         }
     }

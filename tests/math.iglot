@@ -1,9 +1,0 @@
-module math;
-
-import main;
-
-fn is_even(n::int) bool: {
-    if n == 0: return true;
-
-    return main.is_odd(n-1);
-}

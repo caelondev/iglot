@@ -153,6 +153,7 @@ pub const Statement = struct {
         struct_decl: StructDeclarationStatement,
         switch_stmt: SwitchStatement,
         visibility_stmt: VisibilityStatement,
+        while_stmt: WhileStatement,
     },
 };
 
@@ -355,6 +356,12 @@ pub const SwitchStatement = struct {
 };
 
 pub const VisibilityStatement = struct {
+    body: *Statement,
+    span: tokens.Span,
+};
+
+pub const WhileStatement = struct {
+    condition: Expression,
     body: *Statement,
     span: tokens.Span,
 };
