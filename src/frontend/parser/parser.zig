@@ -394,7 +394,13 @@ pub const IglotParser = struct {
             return true;
         }
 
-        const span: tokens.Span = .afterTokenSpan(self.cur_tok);
+        const same_line = self.peek_tok.kind != .eof and
+            self.peek_tok.span.line_start == self.cur_tok.span.line_start;
+
+        const span: tokens.Span = if (same_line)
+            self.peek_tok.span
+        else
+            .afterTokenSpan(self.cur_tok);
         const diag: IglotDiagnostic = .{
             .span = span,
             .kind = .{ .ExpectedToken = .{
@@ -467,7 +473,7 @@ pub const IglotParser = struct {
             .@"return", .@"break", .@"continue" => true,
 
             // var decl
-            .identifier => self.peek_tok.kind == .box_colon,
+            .identifier => self.peekTokenIs(.box_colon),
             else => isStatementStart(self.cur_tok.kind),
         };
     }
