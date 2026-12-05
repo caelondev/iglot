@@ -18,6 +18,7 @@ const buildFunctionDecl = @import("statements/function_decl.zig").buildFunctionD
 const buildVariableDecl = @import("statements/variable_decl.zig").buildVariableDecl;
 const buildLoopStmt = @import("statements/loop.zig").buildLoopStmt;
 const buildIfStmt = @import("statements/if_stmt.zig").buildIfStmt;
+const buildWhileStmt = @import("statements/while.zig").buildWhileStmt;
 
 const lit = @import("expressions/literal.zig");
 const buildUnaryExpr = @import("expressions/unary.zig").buildUnaryExpr;
@@ -239,13 +240,13 @@ pub const IglotIR = struct {
             .expression => |*e| _ = try self.buildExpression(allocator, e.typed),
             .variable_declaration => |*v| try buildVariableDecl(self, allocator, v),
             .loop => |*l| try buildLoopStmt(self, allocator, l),
+            .while_stmt => |*w| try buildWhileStmt(self, allocator, w),
             .if_stmt => |*i| try buildIfStmt(self, allocator, i),
 
             .scoped => |s| try self.buildScopedStmt(allocator, s),
             .block => |b| try self.buildBodyStmt(allocator, b),
 
             .struct_decl => {},
-            .while_stmt => unreachable,
             .function_decl => unreachable,
         }
     }
