@@ -2,10 +2,10 @@
 "fn" @keyword
 "and" @keyword
 "or" @keyword
-"or_else" @keyword
 "struct" @keyword
 "module" @keyword
 "import" @keyword
+"pub" @keyword
 "return" @keyword.special
 "const" @keyword.special
 "fin" @keyword.special
@@ -14,6 +14,7 @@
 "loop" @keyword.special
 "switch" @keyword.special
 "prop" @keyword.special
+"or_else" @keyword.special
 (break_expr) @keyword.special
 (continue_expr) @keyword.special
 

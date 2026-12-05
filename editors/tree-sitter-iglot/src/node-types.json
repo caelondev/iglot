@@ -2184,6 +2184,33 @@
     }
   },
   {
+    "type": "public_visibility",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "function_decl",
+          "named": true
+        },
+        {
+          "type": "public_visibility",
+          "named": true
+        },
+        {
+          "type": "struct_decl",
+          "named": true
+        },
+        {
+          "type": "variable_decl",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "return_expr",
     "named": true,
     "fields": {
@@ -2290,6 +2317,10 @@
         },
         {
           "type": "module_decl",
+          "named": true
+        },
+        {
+          "type": "public_visibility",
           "named": true
         },
         {
@@ -3006,6 +3037,10 @@
   },
   {
     "type": "prop",
+    "named": false
+  },
+  {
+    "type": "pub",
     "named": false
   },
   {

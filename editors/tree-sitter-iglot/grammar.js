@@ -80,6 +80,7 @@ export default grammar({
       $.function_decl,
       $.struct_decl,
       $.variable_decl,
+      $.public_visibility,
     ),
     function_decl: $ => seq(
       "fn",
@@ -111,6 +112,8 @@ export default grammar({
       field("type", $._type)
     ),
     type_block: $ => seq(":", "{", optional(commaSep1($.type_decl)), "}"),
+
+    public_visibility: $ => seq("pub", ":", $._declaration),
 
     _type: $ => choice(
       alias($.identifier, $.type_identifier),
