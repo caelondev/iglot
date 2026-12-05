@@ -16,6 +16,7 @@ pub const TypedStmt = union(enum) {
     if_stmt: TypedIfStatement,
     variable_declaration: TypedVariableDeclaration,
     loop: TypedLoopStatement,
+    while_stmt: TypedWhileStatement,
 };
 
 pub const TypedExpressionStmt = struct {
@@ -188,4 +189,10 @@ pub const TypedScopedStatement = struct {
 
 pub const TypedLoopStatement = struct {
     body: TypedScopedStatement,
+};
+
+pub const TypedWhileStatement = struct {
+    condition: *TypedExpr,
+    body: *TypedStmt,
+    span: tokens.Span,
 };

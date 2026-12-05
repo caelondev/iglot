@@ -245,6 +245,7 @@ pub const IglotIR = struct {
             .block => |b| try self.buildBodyStmt(allocator, b),
 
             .struct_decl => {},
+            .while_stmt => unreachable,
             .function_decl => unreachable,
         }
     }

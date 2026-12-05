@@ -34,6 +34,7 @@ const validateStructDeclaration = @import("statements/validate_struct_declaratio
 const validateReturnExpression = @import("expressions/validate_return_expression.zig").validateReturnExpression;
 const validateIfStatement = @import("statements/validate_if_statement.zig").validateIfStatement;
 const validateLoopStatement = @import("statements/validate_loop_statement.zig").validateLoopStatement;
+const validateWhileStatement = @import("statements/validate_while_stmt.zig").validateWhileStatement;
 
 const FunctionContext = struct {
     return_type: tt.SemaType,
@@ -548,8 +549,11 @@ pub const IglotSemanticAnalyzer = struct {
                 try self.reportError(allocator, .{ .kind = .VisibilityOutsideTopLevel, .span = stmt.span });
                 return null;
             },
+            .while_stmt => |ws| {
+                const s = try validateWhileStatement(self, allocator, &ws) orelse return null;
+                return .{ .while_stmt = s };
+            },
             .struct_decl => unreachable,
-            .while_stmt => unreachable,
             .switch_stmt => unreachable,
         }
     }

@@ -1,3 +1,4 @@
+const std = @import("std");
 const tokens = @import("../lexer/tokens.zig");
 const typed_ast = @import("typed_ast.zig");
 
@@ -15,6 +16,11 @@ pub fn stmtNever(stmt: *const typed_ast.TypedStmt) bool {
         },
 
         .loop => |l| return !loopCanBreak(&l.body),
+        .while_stmt => |w| {
+            if (exprNever(w.condition)) return true;
+            if (!isLiteralTrue(w.condition)) return false;
+            return !stmtCanBreak(w.body);
+        },
         .struct_decl, .function_decl => return false,
     }
 }
@@ -109,6 +115,7 @@ pub fn stmtCanBreak(stmt: *const typed_ast.TypedStmt) bool {
         },
 
         .loop => return false,
+        .while_stmt => |w| return exprCanBreak(w.condition),
         .struct_decl, .function_decl => return false,
     }
 }
@@ -161,4 +168,11 @@ fn anyCanBreak(list: anytype) bool {
         if (exprCanBreak(e)) return true;
     }
     return false;
+}
+
+fn isLiteralTrue(e: *const typed_ast.TypedExpr) bool {
+    return switch (e.kind) {
+        .identifier => |id| std.mem.eql(u8, id.value, "true"),
+        else => false,
+    };
 }

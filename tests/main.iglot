@@ -14,7 +14,7 @@ fn reverse_array(arr :: [5]int) [5]int: {
     i = i - 1;
 
     new_arr.[start] = arr.[i];
-    start = start - 1;
+    start = start + 1;
   }
 
   return new_arr;
