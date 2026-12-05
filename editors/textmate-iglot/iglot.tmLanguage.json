@@ -41,7 +41,7 @@
 
     "keyword-other": {
       "name": "keyword.other.iglot",
-      "match": "\\b(fn|and|or_else|or|struct|module|import)\\b"
+      "match": "\\b(fn|and|or|struct|module|import|pub)\\b"
     },
 
     "keyword-expression": {
@@ -51,7 +51,7 @@
 
     "keyword-special": {
       "name": "keyword.control.special.iglot",
-      "match": "\\b(const|fin|if|else|loop|switch|prop)\\b"
+      "match": "\\b(const|fin|if|else|loop|switch|prop|or_else)\\b"
     },
 
     "prop-expr": {
@@ -358,3 +358,4 @@
     }
   }
 }
+
