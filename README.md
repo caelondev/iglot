@@ -4,7 +4,7 @@
 
   <br>
 
-[Repository](https://codeberg.org/caelondev/iglot) · [Docs](#documentation) · [Issues](https://codeberg.org/caelondev/iglot/issues)
+[Repository](https://codeberg.org/caelondev/iglot) · [Docs](./docs/tour.md) · [Issues](https://codeberg.org/caelondev/iglot/issues)
 
   <br>
 
@@ -14,57 +14,41 @@
 
 </div>
 
-Iglot is a statically-typed programming language built around clarity and control.
+Iglot is a statically typed language written in Zig. I wanted something type-safe and fast for scripting that wasn't bloated or hard to read, and I couldn't find one, so I made it.
 
-> **Status:** Work in progress. The language and compiler are still changing quite a bit.
+> [!NOTE]
+> **Fun fact:** it's named after Iglot, a stuffed fox I had as a kid. I named him myself.
 
-## Quick Start
+> Work in progress. The syntax and the compiler change a lot, so things will break.
 
-### Requirements
+## Building
 
-- [Zig](https://ziglang.org/) 0.17.0 or newer
-
-### Build from source
+You need [Zig](https://ziglang.org/) 0.17.0 or newer.
 
 ```bash
 git clone https://codeberg.org/caelondev/iglot.git
 cd iglot
 zig build -Doptimize=ReleaseFast
-```
-
-Run a Iglot program with:
-
-```bash
 ./zig-cache/bin/iglot run yourfile.iglot
 ```
 
-## What is Iglot?
+## What it looks like
 
-Iglot is a statically-typed programming language designed for everyday use, from quick scripts and small utilities to larger programs.
-
-It is built around three simple goals: fast, type-safe, and boring.
-
-Iglot favors explicit behavior, predictable semantics, and a small amount of language magic. The syntax is intended to stay simple and readable without getting in the way of writing real programs.
-
-Although scripting and small utilities are an important use case, Iglot is not intended to be limited to them. The language and runtime are being designed to grow into something capable of handling day-to-day programming more broadly.
-
-## Examples
-
-Hello, World!
-
-A simple program that prints a message to the console.
+### Hello, World!
 
 ```iglot
+module main;
+
 fn main() void: {
-  println({ "Hello, World!" });
+  println#({ "Hello, World!" });
 }
 ```
 
-Fibonacci Sequence
-
-Calculate the 20th Fibonacci number using recursion, with type inference for the result.
+### Fibonacci
 
 ```iglot
+module main;
+
 fn fib(n :: int) int: {
   if n <= 1: return n;
   return fib(n - 1) + fib(n - 2);
@@ -72,32 +56,26 @@ fn fib(n :: int) int: {
 
 fn main() void: {
   value ::= fib(20);
-  println({ value });
+  println#({ value });
 }
 ```
 
 ## Documentation
 
-A quick syntax reference covering types, variables, control flow, structs, nullables, and built-ins is in [docs/tour.md](./docs/tour.md)
+To get started with Iglot, take a look at the [quick language tour](./docs/tour.md), which walks through the language's syntax and core features.
 
-## Development
+## Editor support
 
-Iglot is actively developed and is still a work in progress. The language, compiler, and runtime are evolving as the project grows.
+Editor support files, such as syntax highlighting grammars, live in [editors/](./editors/). Setup instructions for each editor are in [docs/editors.md](./docs/editors.md).
 
-The architecture is intentionally kept modular to leave room for future optimizations, runtime features, and compilation backends.
+## Roadmap
+
+The current goal is 0.1.0: getting the core language features fully functional before anything else is added.
 
 ## Contributing
 
-Bug reports, ideas, and pull requests are welcome.
-
-For larger changes, opening an issue first is a good way to discuss the idea and approach before writing a bunch of code.
+Bug reports and ideas are welcome. If you want to change something big, open an issue first so we can talk about it before you write a lot of code.
 
 ## License
 
-Iglot is licensed under the [GNU Affero General Public License v3.0](./LICENSE).
-
----
-
-<div align="center">
-  Built with <a href="https://ziglang.org/">Zig</a>.
-</div>
+[AGPL-3.0](./LICENSE)
