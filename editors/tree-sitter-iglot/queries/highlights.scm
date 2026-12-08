@@ -15,6 +15,8 @@
 "switch" @keyword.special
 "prop" @keyword.special
 "or_else" @keyword.special
+"for" @keyword.special
+"in" @keyword.special
 (break_expr) @keyword.special
 (continue_expr) @keyword.special
 
@@ -39,6 +41,7 @@
 ; "!" @punctuation
 "," @punctuation
 "." @punctuation
+".." @punctuation
 "+" @punctuation
 "-" @punctuation
 "*" @punctuation

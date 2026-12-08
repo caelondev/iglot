@@ -151,7 +151,15 @@ export default grammar({
       $.if_stmt,
       $.loop,
       $.switch_stmt,
+      $.for_stmt,
     ),
+
+    for_stmt: $ => seq(
+      "for", $.identifier, optional(seq(",", $.identifier)),
+      "in", choice($.range, $._expression),
+      choice($.block, seq(":", $._statement)),
+    ),
+    range: $ => seq($._expression, "..", $._expression),
 
     expression_stmt: $ => seq(
       field("expression", $._expression),
