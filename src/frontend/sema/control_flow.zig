@@ -21,6 +21,11 @@ pub fn stmtNever(stmt: *const typed_ast.TypedStmt) bool {
             if (!isLiteralTrue(w.condition)) return false;
             return !stmtCanBreak(w.body);
         },
+        .for_stmt => |f| {
+            if (f.iterable == .range) return false;
+            if (exprNever(f.iterable.collection.value)) return true;
+            return !stmtCanBreak(f.body);
+        },
         .struct_decl, .function_decl => return false,
     }
 }
@@ -118,6 +123,11 @@ pub fn stmtCanBreak(stmt: *const typed_ast.TypedStmt) bool {
         .loop => return false,
         .while_stmt => |w| return exprCanBreak(w.condition),
         .struct_decl, .function_decl => return false,
+        .for_stmt => |f| {
+            if (f.iterable == .range) return false;
+            if (exprCanBreak(f.iterable.collection.value)) return true;
+            return stmtCanBreak(f.body);
+        },
     }
 }
 

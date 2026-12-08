@@ -1,6 +1,77 @@
 module main;
 
 fn main() void: {
-  arr ::= [_]int{ 1,2,3,4,5 };
-  println#({ arr.count });
+  arr ::= [_]int{ 10, 20, 30, 40, 50 };
+  names ::= [_]string{ "a", "b", "c" };
+  limit ::= 3;
+
+  -- exclusive and inclusive ranges
+  for i in 0..5: println#({ i });
+  for i in 0..=5: println#({ i });
+
+  -- same variable name twice in a row, so the scope must be cleaned up
+  for i in 0..2: println#({ i });
+  for i in 0..2: println#({ i });
+
+  -- bounds can be any int expression
+  for i in 1 + 1..arr.count - 1: println#({ i });
+  for i in 0..limit: println#({ i });
+  for i in limit..=limit: println#({ i });
+
+  -- the element type flows into the loop variable
+  for x in arr: println#({ x + 1 });
+  for n in names: println#({ n });
+  for i, x in arr: println#({ i + x });
+  for i, n in names: println#({ i });
+
+  -- break and continue are legal inside a for
+  for i in 0..10: {
+    if i == 2: {
+      continue;
+    }
+    if i == 4: {
+      break;
+    }
+    println#({ i });
+  }
+
+  -- nesting, in every combination
+  for i in 0..2: {
+    for j in 0..2: println#({ i * 2 + j });
+  }
+  w ::= 0;
+  while w < 2: {
+    for j in 0..2: println#({ j });
+    w = w + 1;
+  }
+  for k in 0..2: {
+    while true: {
+      break;
+    }
+  }
+
+  -- arrays passed through function parameters
+  println#({ sum(arr) });
+  println#({ first_over_25(arr) });
+}
+
+fn sum(arr :: [5]int) int: {
+  total ::= 0;
+  for x in arr: total = total + x;
+  return total;
+}
+
+-- a return after the loop is fine
+fn first_over_25(arr :: [5]int) int: {
+  for x in arr: {
+    if x > 25: {
+      return x;
+    }
+  }
+  return -1;
+}
+
+fn shadow_probe() void: {
+  i ::= 3;
+  for i in 0..i: println#({ i });
 }

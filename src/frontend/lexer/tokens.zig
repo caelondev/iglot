@@ -71,6 +71,8 @@ pub const TokenKind = enum {
     colon,
     box_colon,
     dot,
+    dot_dot,
+    dot_dot_eq,
     comma,
 
     // Keywords
@@ -87,6 +89,8 @@ pub const TokenKind = enum {
     @"continue",
     @"pub",
     @"while",
+    @"for",
+    in,
     prop,
     or_else,
     module,
@@ -190,6 +194,8 @@ pub const keywords: std.StaticStringMap(TokenKind) = .initComptime(.{
     .{ "continue", .@"continue" },
     .{ "while", .@"while" },
     .{ "pub", .@"pub" },
+    .{ "for", .@"for" },
+    .{ "in", .in },
     .{ "fin", .final },
     .{ "prop", .prop },
     .{ "import", .import },

@@ -208,6 +208,10 @@ pub const statements = [_]Statement{
         .token_kind = .@"while",
         .callback = @import("statements/while_stmt.zig").parseWhileStatement,
     },
+    .{
+        .token_kind = .@"for",
+        .callback = @import("statements/for_stmt.zig").parseForStatement,
+    },
 };
 
 pub const IglotParser = struct {

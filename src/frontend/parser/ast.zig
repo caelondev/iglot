@@ -154,6 +154,7 @@ pub const Statement = struct {
         switch_stmt: SwitchStatement,
         visibility_stmt: VisibilityStatement,
         while_stmt: WhileStatement,
+        for_stmt: ForStatement,
     },
 };
 
@@ -362,6 +363,25 @@ pub const VisibilityStatement = struct {
 
 pub const WhileStatement = struct {
     condition: Expression,
+    body: *Statement,
+    span: tokens.Span,
+};
+
+pub const ForRange = struct {
+    start: Expression,
+    end: Expression,
+    inclusive: bool,
+};
+
+pub const ForIterable = union(enum) {
+    range: ForRange,
+    expr: Expression,
+};
+
+pub const ForStatement = struct {
+    index: ?IdentifierExpression,
+    value: IdentifierExpression,
+    iterable: ForIterable,
     body: *Statement,
     span: tokens.Span,
 };

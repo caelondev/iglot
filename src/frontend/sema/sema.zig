@@ -35,6 +35,7 @@ const validateReturnExpression = @import("expressions/validate_return_expression
 const validateIfStatement = @import("statements/validate_if_statement.zig").validateIfStatement;
 const validateLoopStatement = @import("statements/validate_loop_statement.zig").validateLoopStatement;
 const validateWhileStatement = @import("statements/validate_while_stmt.zig").validateWhileStatement;
+const validateForStatement = @import("statements/validate_for_statement.zig").validateForStatement;
 
 const FunctionContext = struct {
     return_type: tt.SemaType,
@@ -552,6 +553,10 @@ pub const IglotSemanticAnalyzer = struct {
             .while_stmt => |ws| {
                 const s = try validateWhileStatement(self, allocator, &ws) orelse return null;
                 return .{ .while_stmt = s };
+            },
+            .for_stmt => |*f| {
+                const s = try validateForStatement(self, allocator, f) orelse return null;
+                return .{ .for_stmt = s };
             },
             .struct_decl => unreachable,
             .switch_stmt => unreachable,

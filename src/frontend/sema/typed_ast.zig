@@ -17,6 +17,7 @@ pub const TypedStmt = union(enum) {
     variable_declaration: TypedVariableDeclaration,
     loop: TypedLoopStatement,
     while_stmt: TypedWhileStatement,
+    for_stmt: TypedForStatement,
 };
 
 pub const TypedExpressionStmt = struct {
@@ -91,6 +92,7 @@ pub const TypedExpr = struct {
         index: TypedIndexExpr,
         struct_init: TypedStructInitializationExpression,
         member: TypedMemberExpr,
+        builtin_member: TypedBuiltinMember,
         null_unwrap: TypedNullUnwrap,
         module_ref: TypedModuleRef,
         break_expr: ast.BreakExpression,
@@ -98,7 +100,6 @@ pub const TypedExpr = struct {
         return_expr: TypedReturnExpression,
         block_expr: TypedBlockExpr,
         prop_expr: TypedPropExpr,
-        builtin_member: TypedBuiltinMember,
     },
 };
 
@@ -199,8 +200,34 @@ pub const TypedWhileStatement = struct {
 };
 
 pub const BuiltinMember = enum { count };
-
 pub const TypedBuiltinMember = struct {
     object: *TypedExpr,
     member: BuiltinMember,
+};
+
+pub const TypedForRange = struct {
+    start: *TypedExpr,
+    end: *TypedExpr,
+    inclusive: bool,
+};
+
+pub const IterableKind = enum { array };
+
+pub const TypedCollection = struct {
+    value: *TypedExpr,
+    kind: IterableKind,
+};
+
+pub const TypedForIterable = union(enum) {
+    range: TypedForRange,
+    collection: TypedCollection,
+};
+
+pub const TypedForStatement = struct {
+    index: ?ast.IdentifierExpression,
+    value: ast.IdentifierExpression,
+    value_type: tt.SemaType,
+    iterable: TypedForIterable,
+    body: *TypedStmt,
+    span: tokens.Span,
 };

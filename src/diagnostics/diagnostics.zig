@@ -121,6 +121,8 @@ pub const IglotDiagnostic = struct {
         VisibilityOnNonDeclaration,
         VisibilityOutsideTopLevel,
         PrivateModuleMember: struct { module: []const u8, name: []const u8 },
+        ForRangeTakesOneVariable,
+        NotIterable: struct { sem_type: SemaType },
 
         pub fn toMessage(self: Kind, writer: *std.Io.Writer) !void {
             switch (self) {
@@ -223,6 +225,8 @@ pub const IglotDiagnostic = struct {
                 .VisibilityOnNonDeclaration => try writer.writeAll("only top level declarations can be made public"),
                 .VisibilityOutsideTopLevel => try writer.writeAll("\"pub:\" is only allowed at the top level"),
                 .PrivateModuleMember => |p| try writer.print("\"{s}\" is a private member of module \"{s}\"", .{ p.name, p.module }),
+                .ForRangeTakesOneVariable => try writer.writeAll("a range loop takes a single loop variable"),
+                .NotIterable => |n| try writer.print("cannot iterate over value of type \"{f}\"", .{n.sem_type}),
             }
         }
     };

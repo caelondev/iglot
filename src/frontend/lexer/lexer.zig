@@ -268,6 +268,14 @@ pub const IglotLexer = struct {
                             self.advance();
                             return self.newToken(.dot_bracket, self.source[start..self.cursor]);
                         }
+                        if (self.cur() == '.') {
+                            self.advance();
+                            if (self.cur() == '=') {
+                                self.advance();
+                                return self.newToken(.dot_dot_eq, self.source[start..self.cursor]);
+                            }
+                            return self.newToken(.dot_dot, self.source[start..self.cursor]);
+                        }
                         return self.newToken(.dot, self.source[start..self.cursor]);
                     },
 
@@ -296,34 +304,21 @@ pub const IglotLexer = struct {
             },
 
             .numeric => {
-                while (!self.isAtEnd()) {
-                    switch (self.cur()) {
-                        '0'...'9', '.' => {
-                            self.advance();
-                            if (self.cur() == '.') {
-                                self.advance();
+                while (!self.isAtEnd() and std.ascii.isDigit(self.cur())) {
+                    self.advance();
+                }
 
-                                while (!self.isAtEnd()) {
-                                    switch (self.cur()) {
-                                        '0'...'9' => self.advance(),
-                                        else => break,
-                                    }
-                                }
-
-                                break;
-                            }
-                        },
-
-                        else => break,
+                if (!self.isAtEnd() and self.cur() == '.' and std.ascii.isDigit(self.peek())) {
+                    self.advance();
+                    while (!self.isAtEnd() and std.ascii.isDigit(self.cur())) {
+                        self.advance();
                     }
+                    return self.newToken(.float, self.source[start..self.cursor]);
                 }
 
                 const lexeme = self.source[start..self.cursor];
-                if (std.mem.indexOfScalar(u8, lexeme, '.')) |_| {
-                    return self.newToken(.float, lexeme);
-                }
 
-                if (self.cur() == 'w') {
+                if (!self.isAtEnd() and self.cur() == 'w') {
                     self.advance();
                     return self.newToken(.wideint, lexeme);
                 }
