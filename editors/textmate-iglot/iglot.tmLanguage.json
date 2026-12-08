@@ -20,6 +20,7 @@
     { "include": "#annotation" },
     { "include": "#number" },
     { "include": "#constant" },
+    { "include": "#range" },
     { "include": "#method-call" },
     { "include": "#member" },
     { "include": "#call" },
@@ -51,7 +52,7 @@
 
     "keyword-special": {
       "name": "keyword.control.special.iglot",
-      "match": "\\b(const|fin|if|else|loop|switch|prop|or_else)\\b"
+      "match": "\\b(const|fin|if|else|loop|switch|for|in|prop|or_else)\\b"
     },
 
     "prop-expr": {
@@ -276,6 +277,11 @@
       ]
     },
 
+    "range": {
+      "name": "punctuation.iglot",
+      "match": "\\.\\."
+    },
+
     "method-call": {
       "match": "(\\?\\.|\\.)([A-Za-z_][A-Za-z0-9_]*)(?=\\s*\\()",
       "captures": {
@@ -358,4 +364,3 @@
     }
   }
 }
-
