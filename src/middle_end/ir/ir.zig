@@ -19,6 +19,7 @@ const buildVariableDecl = @import("statements/variable_decl.zig").buildVariableD
 const buildLoopStmt = @import("statements/loop.zig").buildLoopStmt;
 const buildIfStmt = @import("statements/if_stmt.zig").buildIfStmt;
 const buildWhileStmt = @import("statements/while.zig").buildWhileStmt;
+const buildForStmt = @import("statements/for.zig").buildForStmt;
 
 const lit = @import("expressions/literal.zig");
 const buildUnaryExpr = @import("expressions/unary.zig").buildUnaryExpr;
@@ -247,7 +248,7 @@ pub const IglotIR = struct {
             .block => |b| try self.buildBodyStmt(allocator, b),
 
             .struct_decl => {},
-            .for_stmt => unreachable,
+            .for_stmt => |*f| try buildForStmt(self, allocator, f),
             .function_decl => unreachable,
         }
     }
@@ -359,6 +360,33 @@ pub const IglotIR = struct {
 
     pub fn emit(self: *Self, allocator: std.mem.Allocator, instruction: inst.Instruction) !void {
         try self.current_block.instructions.append(allocator, instruction);
+    }
+
+    pub const Branch = union(enum) {
+        cond_branch: struct {
+            true_block: inst.BlockRef,
+            false_block: inst.BlockRef,
+        },
+        target: inst.BlockRef,
+    };
+
+    pub fn emitBranch(self: *Self, allocator: std.mem.Allocator, branch: Branch) !void {
+        const op: inst.Opcode = if (branch == .target) .br else .cond_br;
+        const data: inst.Instruction.Data =
+            if (branch == .target) .{ .branch_target = branch.target } else .{
+                .cond_branch = .{
+                    .true_block = branch.cond_branch.true_block,
+                    .false_block = branch.cond_branch.false_block,
+                },
+            };
+
+        try self.emit(allocator, .{
+            .data = data,
+            .op = op,
+            .operands = &.{},
+            .result = null,
+            .sema_type = null,
+        });
     }
 
     pub fn addGlobal(self: *Self, allocator: std.mem.Allocator, global_name: []const u8, sema_type: tt.SemaType) !inst.GlobalRef {
