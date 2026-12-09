@@ -118,6 +118,7 @@ fn requiresIntegerIndex(left_t: tt.SemaType) bool {
 
 fn isIntegerType(idx: tt.SemaType) bool {
     return switch (idx) {
+        .err,
         .wideint,
         .int,
         => true,
@@ -129,7 +130,6 @@ fn isIntegerType(idx: tt.SemaType) bool {
         .char,
         .constant,
         .double,
-        .err,
         .float,
         .function,
         .number,

@@ -1,0 +1,38 @@
+module merge_two_sorted_list;
+
+fn main() void: {
+    arr1 :: [5]int = { 9, 12, 15, 27, 50 };
+    arr2 :: [7]int = { 90, 120, 150, 270, 520, 607, 1000 };
+    merged :: [12]int = {};
+    merge_list(arr1, arr2, merged);
+    println#(merged);
+}
+
+fn merge_list(a :: [5]int, b :: [7]int, buffer :: [12]int) void: {
+    i ::= 0;
+    j ::= 0;
+    k ::= 0;
+
+    while i < a.count and j < b.count: {
+        if a.[i] < b.[j]: {
+            buffer.[k] = a.[i];
+            i = i + 1;
+        } else: {
+            buffer.[k] = b.[j];
+            j = j + 1;
+        }
+        k = k + 1;
+    }
+
+    while i < a.count: {
+        buffer.[k] = a.[i];
+        i = i + 1;
+        k = k + 1;
+    }
+
+    while j < b.count: {
+        buffer.[k] = b.[j];
+        j = j + 1;
+        k = k + 1;
+    }
+}
