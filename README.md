@@ -4,7 +4,7 @@
 
   <br>
 
-[Repository](https://codeberg.org/caelondev/iglot) · [Docs](./docs/tour.md) · [Issues](https://codeberg.org/caelondev/iglot/issues)
+[Repository](https://codeberg.org/caelondev/iglot) · [Documentation](https://caelondev.codeberg.page/iglot-docs/) · [Issues](https://codeberg.org/caelondev/iglot/issues)
 
   <br>
 
@@ -62,7 +62,7 @@ fn main() void: {
 
 ## Documentation
 
-To get started with Iglot, take a look at the [quick language tour](./docs/tour.md), which walks through the language's syntax and core features.
+To get started with Iglot, visit the [official documentation](https://caelondev.codeberg.page/iglot-docs/), which walks through the language's syntax and core features.
 
 ## Editor support
 
