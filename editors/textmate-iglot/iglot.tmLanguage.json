@@ -52,7 +52,7 @@
 
     "keyword-special": {
       "name": "keyword.control.special.iglot",
-      "match": "\\b(const|fin|if|else|loop|switch|for|in|prop|or_else)\\b"
+      "match": "\\b(const|fin|if|else|loop|switch|for|in|prop|or_else|while)\\b"
     },
 
     "prop-expr": {

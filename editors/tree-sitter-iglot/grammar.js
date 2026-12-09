@@ -152,7 +152,10 @@ export default grammar({
       $.loop,
       $.switch_stmt,
       $.for_stmt,
+      $.while_stmt,
     ),
+
+    while_stmt: $ => seq("while", $._expression, choice(seq(":", $._statement), $.block)),
 
     for_stmt: $ => seq(
       "for", $.identifier, optional(seq(",", $.identifier)),

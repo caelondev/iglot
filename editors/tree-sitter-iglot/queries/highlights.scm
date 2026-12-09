@@ -6,6 +6,7 @@
 "module" @keyword
 "import" @keyword
 "pub" @keyword
+
 "return" @keyword.special
 "const" @keyword.special
 "fin" @keyword.special
@@ -16,6 +17,7 @@
 "prop" @keyword.special
 "or_else" @keyword.special
 "for" @keyword.special
+"while" @keyword.special
 "in" @keyword.special
 (break_expr) @keyword.special
 (continue_expr) @keyword.special
