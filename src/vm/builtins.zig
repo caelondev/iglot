@@ -85,7 +85,7 @@ pub fn initBuiltinTypes(allocator: std.mem.Allocator) !void {
         fields[i] = .{
             .name = n,
             .sema_type = tp,
-            .mutability = .final, // TODO: use your real enum value
+            .mutability = .final,
             .span = .empty(),
         };
         try map.put(n, @intCast(i));

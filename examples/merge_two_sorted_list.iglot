@@ -14,25 +14,25 @@ fn merge_list(a :: [5]int, b :: [7]int, buffer :: [12]int) void: {
     k ::= 0;
 
     while i < a.count and j < b.count: {
-        if a.[i] < b.[j]: {
-            buffer.[k] = a.[i];
-            i = i + 1;
-        } else: {
-            buffer.[k] = b.[j];
-            j = j + 1;
-        }
-        k = k + 1;
-    }
+      if a.[i] < b.[j]: {
+          buffer.[k] = a.[i];
+          i = i + 1;
+      } else: {
+          buffer.[k] = b.[j];
+          j = j + 1;
+      }
+      k = k + 1;
+  }
 
-    while i < a.count: {
-        buffer.[k] = a.[i];
-        i = i + 1;
-        k = k + 1;
-    }
+  while i < a.count: {
+      buffer.[k] = a.[i];
+      i = i + 1;
+      k = k + 1;
+  }
 
-    while j < b.count: {
-        buffer.[k] = b.[j];
-        j = j + 1;
-        k = k + 1;
-    }
+  while j < b.count: {
+      buffer.[k] = b.[j];
+      j = j + 1;
+      k = k + 1;
+  }
 }
