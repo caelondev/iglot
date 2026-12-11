@@ -14,6 +14,7 @@ const OrderedGlobals = @import("../../frontend/sema/sema.zig").OrderedGlobal;
 
 const cfg = @import("../passes/simplify_cfg.zig");
 const constant_folding = @import("../passes/constant_folding.zig");
+const dead_code_elimination = @import("../passes/dead_code_elimination.zig");
 
 const buildFunctionDecl = @import("statements/function_decl.zig").buildFunctionDecl;
 const buildVariableDecl = @import("statements/variable_decl.zig").buildVariableDecl;
@@ -39,11 +40,12 @@ const buildBlockExpr = @import("expressions/block.zig").buildBlockExpr;
 const buildPropExpr = @import("expressions/prop.zig").buildPropExpr;
 
 const passes = .{
-    cfg.threadJumps,
     cfg.foldRedundantCondBranches,
+    cfg.threadJumps,
     cfg.dropUnreachable,
     cfg.mergeChains,
     constant_folding.run,
+    dead_code_elimination.run,
 };
 
 const IdentKind = @import("expressions/call.zig").IdentKind;
