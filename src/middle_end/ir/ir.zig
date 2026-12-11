@@ -12,7 +12,8 @@ const BasicBlock = @import("basic_block.zig").BasicBlock;
 const ScopeStack = @import("scope_table.zig").ScopeStack;
 const OrderedGlobals = @import("../../frontend/sema/sema.zig").OrderedGlobal;
 
-const simplifyCfg = @import("simplify_cfg.zig").simplifyCfg;
+const cfg = @import("../passes/simplify_cfg.zig");
+const constant_folding = @import("../passes/constant_folding.zig");
 
 const buildFunctionDecl = @import("statements/function_decl.zig").buildFunctionDecl;
 const buildVariableDecl = @import("statements/variable_decl.zig").buildVariableDecl;
@@ -36,6 +37,14 @@ const buildContinueExpr = @import("expressions/continue.zig").buildContinueExpr;
 const buildReturnExpr = @import("expressions/return.zig").buildReturnExpr;
 const buildBlockExpr = @import("expressions/block.zig").buildBlockExpr;
 const buildPropExpr = @import("expressions/prop.zig").buildPropExpr;
+
+const passes = .{
+    cfg.threadJumps,
+    cfg.foldRedundantCondBranches,
+    cfg.dropUnreachable,
+    cfg.mergeChains,
+    constant_folding.run,
+};
 
 const IdentKind = @import("expressions/call.zig").IdentKind;
 const ResolvedIdent = @import("expressions/call.zig").ResolvedIdent;
@@ -148,12 +157,22 @@ pub const IglotIR = struct {
             .sema_type = .void,
         });
 
+        try self.optimize(allocator);
+
         const module = try allocator.create(Module);
         module.* = self.module;
 
-        try simplifyCfg(allocator, module);
-
         return module;
+    }
+
+    pub fn optimize(self: *Self, allocator: std.mem.Allocator) !void {
+        for (self.module.functions.items) |f| {
+            var did_change = true;
+            while (did_change) {
+                did_change = false;
+                inline for (passes) |pass| try pass(allocator, f, &did_change);
+            }
+        }
     }
 
     fn hoistDeclaration(self: *Self, allocator: std.mem.Allocator, stmt: typed_ast.TypedStmt) !void {

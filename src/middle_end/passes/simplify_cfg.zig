@@ -1,19 +1,7 @@
 const std = @import("std");
-const inst = @import("instruction.zig");
-const Function = @import("function.zig").Function;
-const BasicBlock = @import("basic_block.zig").BasicBlock;
-const Module = @import("module.zig").Module;
-
-pub fn simplifyCfg(allocator: std.mem.Allocator, module: *Module) !void {
-    for (module.functions.items) |f| {
-        if (f.blocks.items.len == 0) continue;
-
-        threadJumps(f);
-        foldRedundantCondBranches(f);
-        try dropUnreachable(allocator, f);
-        try mergeChains(allocator, f);
-    }
-}
+const inst = @import("../ir/instruction.zig");
+const Function = @import("../ir/function.zig").Function;
+const BasicBlock = @import("../ir/basic_block.zig").BasicBlock;
 
 fn targetRefs(ins: *inst.Instruction) [2]?*inst.BlockRef {
     return switch (ins.data) {
@@ -43,18 +31,44 @@ fn resolve(f: *const Function, start: u32) u32 {
     return cur;
 }
 
-fn threadJumps(f: *Function) void {
+pub fn threadJumps(_: std.mem.Allocator, f: *Function, did_change: *bool) !void {
     for (f.blocks.items) |b| {
         for (b.instructions.items) |*ins| {
             for (targetRefs(ins)) |maybe| {
                 const t = maybe orelse continue;
-                t.id = resolve(f, t.id);
+                const dest = resolve(f, t.id);
+                if (dest != t.id) {
+                    t.id = dest;
+                    did_change.* = true;
+                }
             }
         }
     }
 }
 
-fn dropUnreachable(allocator: std.mem.Allocator, f: *Function) !void {
+pub fn foldRedundantCondBranches(_: std.mem.Allocator, f: *Function, did_change: *bool) !void {
+    for (f.blocks.items) |block| {
+        for (block.instructions.items) |*ins| {
+            const cb = switch (ins.data) {
+                .cond_branch => |cb| cb,
+                else => continue,
+            };
+
+            if (cb.true_block.id != cb.false_block.id) continue;
+
+            ins.op = .br;
+            ins.operands = &.{};
+            ins.result = null;
+            ins.sema_type = .void;
+            ins.data = .{
+                .branch_target = cb.true_block,
+            };
+            did_change.* = true;
+        }
+    }
+}
+
+pub fn dropUnreachable(allocator: std.mem.Allocator, f: *Function, did_change: *bool) !void {
     const n = f.blocks.items.len;
     const seen = try allocator.alloc(bool, n);
     defer allocator.free(seen);
@@ -81,31 +95,17 @@ fn dropUnreachable(allocator: std.mem.Allocator, f: *Function) !void {
         }
     }
 
-    try compact(allocator, f, seen);
-}
-
-fn foldRedundantCondBranches(f: *Function) void {
-    for (f.blocks.items) |block| {
-        for (block.instructions.items) |*ins| {
-            const cb = switch (ins.data) {
-                .cond_branch => |cb| cb,
-                else => continue,
-            };
-
-            if (cb.true_block.id != cb.false_block.id) continue;
-
-            ins.op = .br;
-            ins.operands = &.{};
-            ins.result = null;
-            ins.sema_type = .void;
-            ins.data = .{
-                .branch_target = cb.true_block,
-            };
+    for (seen) |s| {
+        if (!s) {
+            did_change.* = true;
+            break;
         }
     }
+
+    if (did_change.*) try compact(allocator, f, seen);
 }
 
-fn mergeChains(allocator: std.mem.Allocator, f: *Function) !void {
+pub fn mergeChains(allocator: std.mem.Allocator, f: *Function, did_change: *bool) !void {
     const n = f.blocks.items.len;
 
     const pred = try allocator.alloc(u32, n);
@@ -126,6 +126,8 @@ fn mergeChains(allocator: std.mem.Allocator, f: *Function) !void {
     defer allocator.free(keep);
     @memset(keep, true);
 
+    var merged = false;
+
     for (f.blocks.items, 0..) |a, a_id| {
         if (!keep[a_id]) continue;
         while (lastJump(a)) |b_id| {
@@ -134,9 +136,12 @@ fn mergeChains(allocator: std.mem.Allocator, f: *Function) !void {
             _ = a.instructions.pop(); // the br
             try a.instructions.appendSlice(allocator, b.instructions.items);
             keep[b_id] = false;
+            merged = true;
         }
     }
 
+    if (!merged) return;
+    did_change.* = true;
     try compact(allocator, f, keep);
 }
 
@@ -166,8 +171,9 @@ fn compact(allocator: std.mem.Allocator, f: *Function, keep: []const bool) !void
     var w: usize = 0;
     for (f.blocks.items, 0..) |b, old| {
         if (!keep[old]) continue;
-        b.id = .{ .id = new_id[old] };
-        f.blocks.items[w] = b;
+        var nb = b;
+        nb.id = .{ .id = new_id[old] };
+        f.blocks.items[w] = nb;
         w += 1;
     }
     f.blocks.shrinkRetainingCapacity(w);

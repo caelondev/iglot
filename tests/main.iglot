@@ -1,9 +1,19 @@
 module main;
 
 fn main() void: {
-  array :: [5]int = { 1,2,3,4,5 };
+  a ::= 10;
+  b ::= a + 5;
+  c ::= b * 2;
+  d ::= c - 3;
+  e ::= d * 4;
+  f ::= e + 7;
+  g ::= f * 2;
 
-  for i, a in array: {
-    println#({ i, a });
-  }
+  println#({ g });
+
+  unused_a ::= 100;
+  unused_b ::= unused_a + 20;
+  unused_c ::= unused_b * 3;
+  unused_d ::= unused_c - 10;
+  unused_e ::= unused_d * 5;
 }
