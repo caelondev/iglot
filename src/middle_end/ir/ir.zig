@@ -279,17 +279,7 @@ pub const IglotIR = struct {
                 _ = try self.buildExpression(allocator, m.object) orelse return null;
 
                 switch (m.member) {
-                    .count => {
-                        // sema guarantees resolve array size
-                        const size = m.object.sem_type.array.size.known;
-                        try self.emit(allocator, .{
-                            .data = .{ .constant = .{ .int = @intCast(size) } },
-                            .op = .const_int,
-                            .operands = &.{},
-                            .result = dest,
-                            .sema_type = .int,
-                        });
-                    },
+                    .count => try self.emitObjLen(allocator, .{ .value = m.object, .kind = .array }, dest),
                 }
 
                 break :blk dest;
@@ -302,6 +292,22 @@ pub const IglotIR = struct {
             .block_expr => |*b| try buildBlockExpr(self, allocator, b),
             .prop_expr => |*p| try buildPropExpr(self, allocator, p),
         };
+    }
+
+    pub fn emitObjLen(self: *Self, allocator: std.mem.Allocator, coll: typed_ast.TypedCollection, dest: inst.VReg) !void {
+        switch (coll.kind) {
+            .array => {
+                // sema guarantees resolve array size
+                const size = coll.value.sem_type.array.size.known;
+                try self.emit(allocator, .{
+                    .data = .{ .constant = .{ .int = @intCast(size) } },
+                    .op = .const_int,
+                    .operands = &.{},
+                    .result = dest,
+                    .sema_type = .int,
+                });
+            },
+        }
     }
 
     pub fn buildBodyStmt(self: *Self, allocator: std.mem.Allocator, block: typed_ast.TypedBlockStatement) !void {
@@ -364,6 +370,7 @@ pub const IglotIR = struct {
 
     pub const Branch = union(enum) {
         cond_branch: struct {
+            condition: inst.VReg,
             true_block: inst.BlockRef,
             false_block: inst.BlockRef,
         },
@@ -380,13 +387,48 @@ pub const IglotIR = struct {
                 },
             };
 
-        try self.emit(allocator, .{
-            .data = data,
-            .op = op,
-            .operands = &.{},
-            .result = null,
-            .sema_type = null,
-        });
+        switch (data) {
+            .cond_branch => {
+                try self.emit(allocator, .{
+                    .data = data,
+                    .op = op,
+                    .operands = try allocator.dupe(inst.VReg, &.{branch.cond_branch.condition}),
+                    .result = null,
+                    .sema_type = null,
+                });
+            },
+            .branch_target => {
+                try self.emit(allocator, .{
+                    .data = data,
+                    .op = op,
+                    .operands = &.{},
+                    .result = null,
+                    .sema_type = null,
+                });
+            },
+            else => unreachable,
+        }
+    }
+
+    pub fn emitElemLoad(
+        self: *IglotIR,
+        allocator: std.mem.Allocator,
+        coll: inst.VReg,
+        idx: inst.VReg,
+        coll_type: tt.SemaType,
+    ) !inst.VReg {
+        const elem = self.current_fn.newVReg();
+        switch (coll_type) {
+            .array => try self.emit(allocator, .{
+                .op = .array_get,
+                .data = .{ .index = idx },
+                .operands = try allocator.dupe(inst.VReg, &.{coll}),
+                .result = elem,
+                .sema_type = coll_type.array.element_type.*,
+            }),
+            else => std.debug.panic("emitElemLoad: not iterable", .{}),
+        }
+        return elem;
     }
 
     pub fn addGlobal(self: *Self, allocator: std.mem.Allocator, global_name: []const u8, sema_type: tt.SemaType) !inst.GlobalRef {

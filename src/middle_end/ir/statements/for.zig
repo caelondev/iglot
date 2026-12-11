@@ -6,12 +6,119 @@ const IglotIR = @import("../ir.zig").IglotIR;
 pub fn buildForStmt(self: *IglotIR, allocator: std.mem.Allocator, f: *const typed_ast.TypedForStatement) !void {
     switch (f.iterable) {
         .range => try buildRange(self, allocator, f),
-        .collection => @panic("todo"),
+        .collection => try buildCollection(self, allocator, f),
     }
 }
 
 fn ops(allocator: std.mem.Allocator, regs: []const VReg) ![]const VReg {
     return allocator.dupe(VReg, regs);
+}
+
+fn buildCollection(self: *IglotIR, allocator: std.mem.Allocator, f: *const typed_ast.TypedForStatement) !void {
+    const it = f.iterable.collection;
+
+    const init_block = try self.current_fn.newBlock(allocator, "for.init");
+    const cond_block = try self.current_fn.newBlock(allocator, "for.cond");
+    const body_block = try self.current_fn.newBlock(allocator, "for.body");
+    const incr_block = try self.current_fn.newBlock(allocator, "for.incr");
+    const merge_block = try self.current_fn.newBlock(allocator, "for.merge");
+
+    try self.emitBranch(allocator, .{ .target = init_block.id });
+    self.goToBlock(init_block);
+
+    const coll = try self.buildExpression(allocator, it.value) orelse
+        std.debug.panic("for collection: iterable failed to lower after sema passed", .{});
+
+    const coll_len = self.current_fn.newVReg();
+    try self.emitObjLen(allocator, it, coll_len);
+
+    const zero = self.current_fn.newVReg();
+    try self.emit(allocator, .{
+        .op = .const_int,
+        .operands = &.{},
+        .result = zero,
+        .sema_type = .int,
+        .data = .{ .constant = .{ .int = 0 } },
+    });
+
+    // hidden counter
+    const idx = self.current_fn.newVReg();
+    try self.emit(allocator, .{
+        .data = .none,
+        .op = .mov,
+        .operands = try ops(allocator, &.{zero}),
+        .result = idx,
+        .sema_type = .int,
+    });
+
+    try self.emitBranch(allocator, .{ .target = cond_block.id });
+    self.goToBlock(cond_block);
+
+    const keep = self.current_fn.newVReg();
+    try self.emit(allocator, .{
+        .op = .cmp_lt,
+        .data = .none,
+        .operands = try ops(allocator, &.{ idx, coll_len }),
+        .result = keep,
+        .sema_type = .int,
+    });
+    try self.emitBranch(allocator, .{ .cond_branch = .{
+        .condition = keep,
+        .true_block = body_block.id,
+        .false_block = merge_block.id,
+    } });
+
+    self.goToBlock(body_block);
+
+    const elem_reg = try self.emitElemLoad(allocator, coll, idx, f.iterable.collection.value.sem_type);
+    try self.current_scope.declare(allocator, f.value.value, elem_reg);
+
+    // optional index binding, copy so the body can't mutate the hidden counter
+    if (f.index) |index_name| {
+        const i_reg = self.current_fn.newVReg();
+        try self.emit(allocator, .{
+            .op = .mov,
+            .sema_type = .int,
+            .data = .none,
+            .operands = try ops(allocator, &.{idx}),
+            .result = i_reg,
+        });
+        try self.current_scope.declare(allocator, index_name.value, i_reg);
+    }
+
+    try self.loop_stack.append(allocator, .{
+        .break_block = merge_block.id,
+        .continue_block = incr_block.id,
+    });
+
+    try self.buildStmt(allocator, f.body.*);
+
+    _ = self.loop_stack.pop();
+
+    if (!self.current_block.isTerminated()) {
+        try self.emitBranch(allocator, .{ .target = incr_block.id });
+    }
+
+    self.goToBlock(incr_block);
+
+    const one = self.current_fn.newVReg();
+    try self.emit(allocator, .{
+        .data = .{ .constant = .{ .int = 1 } },
+        .op = .const_int,
+        .operands = &.{},
+        .result = one,
+        .sema_type = .int,
+    });
+    try self.emit(allocator, .{
+        .data = .none,
+        .op = .add,
+        .operands = try ops(allocator, &.{ idx, one }),
+        .result = idx,
+        .sema_type = .int,
+    });
+    try self.emitBranch(allocator, .{ .target = cond_block.id });
+
+    self.goToBlock(merge_block);
 }
 
 fn buildRange(self: *IglotIR, allocator: std.mem.Allocator, f: *const typed_ast.TypedForStatement) !void {
@@ -49,16 +156,9 @@ fn buildRange(self: *IglotIR, allocator: std.mem.Allocator, f: *const typed_ast.
         .op = if (it.inclusive) .cmp_le else .cmp_lt,
         .operands = try ops(allocator, &.{ cur, end }),
         .result = keep_going,
-        // comparisons carry the OPERAND type, codegen picks ig_lt_i / ig_le_i from it
         .sema_type = .int,
     });
-    try self.emit(allocator, .{
-        .data = .{ .cond_branch = .{ .true_block = body_block.id, .false_block = merge_block.id } },
-        .op = .cond_br,
-        .operands = try ops(allocator, &.{keep_going}),
-        .result = null,
-        .sema_type = .void,
-    });
+    try self.emitBranch(allocator, .{ .cond_branch = .{ .condition = keep_going, .true_block = body_block.id, .false_block = merge_block.id } });
 
     self.goToBlock(body_block);
     const i_reg = self.current_fn.newVReg();
@@ -95,15 +195,9 @@ fn buildRange(self: *IglotIR, allocator: std.mem.Allocator, f: *const typed_ast.
             .op = .cmp_eq,
             .operands = try ops(allocator, &.{ cur, end }),
             .result = at_end,
-            .sema_type = .int, // operand type, same reason as above
+            .sema_type = .int,
         });
-        try self.emit(allocator, .{
-            .data = .{ .cond_branch = .{ .true_block = merge_block.id, .false_block = advance_block.id } },
-            .op = .cond_br,
-            .operands = try ops(allocator, &.{at_end}),
-            .result = null,
-            .sema_type = .void,
-        });
+        try self.emitBranch(allocator, .{ .cond_branch = .{ .condition = at_end, .true_block = advance_block.id, .false_block = merge_block.id } });
         self.goToBlock(advance_block);
     }
 
