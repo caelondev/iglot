@@ -5,8 +5,39 @@ const inst = @import("../instruction.zig");
 const IglotIR = @import("../ir.zig").IglotIR;
 
 pub fn buildArrayExpr(ir: *IglotIR, allocator: std.mem.Allocator, a: *const typed_ast.TypedArrayExpr) !?inst.VReg {
-    const dest = ir.current_fn.newVReg();
+    const arr = a.sema_type.array;
+    return switch (arr.size) {
+        .dynamic => try buildDynamic(ir, allocator, a),
+        .known => try buildFixed(ir, allocator, a),
 
+        .unbounded,
+        .infer,
+        .unknown,
+        => unreachable,
+    };
+}
+
+pub fn buildDynamic(ir: *IglotIR, allocator: std.mem.Allocator, a: *const typed_ast.TypedArrayExpr) !?inst.VReg {
+    const dest = ir.current_fn.newVReg();
+    const init_elems = try allocator.alloc(inst.VReg, a.elements.len);
+
+    for (a.elements, 0..) |elem, i| {
+        init_elems[i] = try ir.buildExpression(allocator, elem) orelse return null;
+    }
+
+    try ir.emit(allocator, .{
+        .op = .dyn_array_pack,
+        .sema_type = a.sema_type,
+        .result = dest,
+        .operands = init_elems,
+        .data = .{ .size = init_elems.len },
+    });
+
+    return dest;
+}
+
+pub fn buildFixed(ir: *IglotIR, allocator: std.mem.Allocator, a: *const typed_ast.TypedArrayExpr) !?inst.VReg {
+    const dest = ir.current_fn.newVReg();
     const arr = a.sema_type.array;
     const arr_size: usize = @intCast(arr.size.known);
     const elems = try allocator.alloc(inst.VReg, arr_size);

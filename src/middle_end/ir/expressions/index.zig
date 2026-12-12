@@ -10,14 +10,26 @@ pub fn buildIndexExpr(ir: *IglotIR, allocator: std.mem.Allocator, i: *const type
     const idx_ref = try ir.buildExpression(allocator, i.index) orelse return null;
     const left_ref = try ir.buildExpression(allocator, i.left) orelse return null;
 
-    // TODO: dispatch opcode depending on left's type
-    try ir.emit(allocator, .{
-        .op = .array_get,
-        .result = dest,
-        .data = .{ .index = idx_ref },
-        .sema_type = i.sema_type,
-        .operands = try allocator.dupe(inst.VReg, &.{left_ref}),
-    });
+    switch (i.left.sem_type.array.size) {
+        .dynamic => {
+            try ir.emit(allocator, .{
+                .op = .dyn_array_get,
+                .result = dest,
+                .data = .{ .index = idx_ref },
+                .sema_type = i.sema_type,
+                .operands = try allocator.dupe(inst.VReg, &.{left_ref}),
+            });
+        },
+        .infer, .known, .unbounded, .unknown => {
+            try ir.emit(allocator, .{
+                .op = .array_get,
+                .result = dest,
+                .data = .{ .index = idx_ref },
+                .sema_type = i.sema_type,
+                .operands = try allocator.dupe(inst.VReg, &.{left_ref}),
+            });
+        },
+    }
 
     return dest;
 }

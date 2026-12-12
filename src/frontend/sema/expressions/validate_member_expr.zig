@@ -63,7 +63,7 @@ pub fn validateMemberExpr(
         if (std.meta.stringToEnum(typed_ast.BuiltinMember, m.property.ident.value)) |member| {
             switch (member) {
                 .count => switch (obj.sem_type.array.size) {
-                    .known => {},
+                    .dynamic, .known => {},
                     .unknown => return null,
                     .infer, .unbounded => std.debug.panic("array.count: unresolved size", .{}),
                 },

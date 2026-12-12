@@ -12,13 +12,26 @@ pub fn buildAssignmentExpr(ir: *IglotIR, allocator: std.mem.Allocator, a: *const
             const index_ref = try ir.buildExpression(allocator, i.index) orelse return null;
             const rhs = try ir.buildExpression(allocator, a.value) orelse return null;
 
-            try ir.emit(allocator, .{
-                .op = .array_set,
-                .sema_type = i.sema_type,
-                .operands = try allocator.dupe(inst.VReg, &.{ dest, rhs }),
-                .data = .{ .index = index_ref },
-                .result = null,
-            });
+            switch (i.left.sem_type.array.size) {
+                .dynamic => {
+                    try ir.emit(allocator, .{
+                        .op = .dyn_array_set,
+                        .sema_type = i.sema_type,
+                        .operands = try allocator.dupe(inst.VReg, &.{ dest, rhs }),
+                        .data = .{ .index = index_ref },
+                        .result = null,
+                    });
+                },
+                .infer, .known, .unbounded, .unknown => {
+                    try ir.emit(allocator, .{
+                        .op = .array_set,
+                        .sema_type = i.sema_type,
+                        .operands = try allocator.dupe(inst.VReg, &.{ dest, rhs }),
+                        .data = .{ .index = index_ref },
+                        .result = null,
+                    });
+                },
+            }
 
             return rhs;
         },

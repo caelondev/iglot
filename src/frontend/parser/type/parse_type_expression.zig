@@ -133,10 +133,13 @@ fn parseType(
             parser.nextToken();
 
             const size: ast.TypeExpression.ArraySize = blk: {
-                if (parser.cur_tok.kind == .identifier and
-                    std.mem.eql(u8, parser.cur_tok.lexeme, "_"))
-                {
-                    break :blk .infer;
+                switch (parser.cur_tok.kind) {
+                    .identifier => {
+                        if (std.mem.eql(u8, parser.cur_tok.lexeme, "_"))
+                            break :blk .infer;
+                    },
+                    .dyn => break :blk .dynamic,
+                    else => {},
                 }
 
                 const size_expr = try parseExpression(parser, allocator, Precedence.lowest.toInt()) orelse return null;

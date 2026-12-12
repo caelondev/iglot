@@ -232,7 +232,7 @@ fn checkAgainstArray(
             });
             return null;
         },
-        .unbounded => {},
+        .dynamic, .unbounded => {},
         .infer => unreachable,
         .unknown => return null,
     }

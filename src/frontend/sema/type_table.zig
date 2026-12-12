@@ -5,6 +5,7 @@ const IglotSemanticAnalyzer = @import("sema.zig").IglotSemanticAnalyzer;
 
 pub const SemaArraySize = union(enum) {
     infer,
+    dynamic,
     unknown, // const-eval failed, error already reported
     known: u64,
     unbounded, // used by builtin functions
@@ -171,6 +172,7 @@ pub const SemaType = union(enum) {
             .array => |a| blk: {
                 const size: SemaArraySize = switch (a.size) {
                     .infer => .infer,
+                    .dynamic => .dynamic,
                     .expr => |e| try sema.resolveArraySize(allocator, e, type_expr.span),
                 };
 
@@ -269,6 +271,7 @@ pub const SemaType = union(enum) {
                 try writer.writeAll("[");
                 switch (a.size) {
                     .infer, .unknown => try writer.writeAll("_"),
+                    .dynamic => try writer.writeAll("dyn"),
                     .known => |n| try writer.print("{d}", .{n}),
                     .unbounded => try writer.writeAll("unbounded"),
                 }

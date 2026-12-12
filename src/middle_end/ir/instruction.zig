@@ -41,6 +41,9 @@ pub const Opcode = enum {
     load_builtin_fn,
 
     // array
+    dyn_array_pack,
+    dyn_array_get,
+    dyn_array_set,
     array_pack,
     array_get,
     array_set,

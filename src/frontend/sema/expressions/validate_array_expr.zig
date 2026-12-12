@@ -36,6 +36,7 @@ pub fn validateArrayExpr(
     const size: tt.SemaArraySize = switch (arr.size) {
         .unknown => return null, // const-eval failed, already reported
         .infer, .unbounded => .{ .known = a.elements.len },
+        .dynamic => .dynamic,
         .known => |n| blk: {
             if (n < a.elements.len) {
                 try sema.reportError(allocator, .{

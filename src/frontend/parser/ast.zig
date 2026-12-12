@@ -93,6 +93,7 @@ pub const TypeExpression = struct {
     pub const ArraySize = union(enum) {
         expr: *Expression,
         infer, // [_]T{ ... }; for literals
+        dynamic, // [dyn]T
     };
 
     pub const Mutability = enum {

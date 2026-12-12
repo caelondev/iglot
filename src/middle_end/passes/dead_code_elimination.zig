@@ -114,6 +114,7 @@ fn isPure(i: inst.Instruction) bool {
 
         // allocation / field read, nothing observable if unused
         .array_pack,
+        .dyn_array_pack,
         .struct_pack,
         .struct_get,
         => true,
@@ -126,9 +127,11 @@ fn isPure(i: inst.Instruction) bool {
         .mod,
         .neg,
         .array_get,
+        .dyn_array_get,
         .unwrap_null,
         // writes
         .array_set,
+        .dyn_array_set,
         .struct_set,
         .store_global,
         // calls
