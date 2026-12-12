@@ -1,0 +1,27 @@
+module main;
+
+fn main() void: {
+    rule :: [8]int = { 0, 1, 1, 1, 0, 1, 1, 0 };
+    cur :: [24]int = {
+        0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 1,
+    };
+
+    for gen in 0..24: {
+        for cell in cur: {
+            if cell == 1: print#({"#"});
+            else: print#({"."});
+        }
+        println#({""});
+
+        left :: int = 0;
+        for i in 0..24: {
+            center :: int = cur.[i];
+            right :: int = 0;
+            if i < 23: { right = cur.[i + 1]; }
+            cur.[i] = rule.[left * 4 + center * 2 + right];
+            left = center;
+        }
+    }
+}
