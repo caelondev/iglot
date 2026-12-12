@@ -20,6 +20,7 @@ const typed_ast_mod = @import("../frontend/sema/typed_ast.zig");
 const Context = @import("cli.zig").Context;
 const InkDye = @import("inkdye");
 
+const SourceFile = @import("../middle_end/ir/module.zig").SourceFile;
 const IglotLexer = @import("../frontend/lexer/lexer.zig").IglotLexer;
 const IglotParser = @import("../frontend/parser/parser.zig").IglotParser;
 const IglotModule = @import("../driver/module.zig").IglotModule;
@@ -116,9 +117,19 @@ pub fn run(ctx: *Context) !void {
     // try dumpAny(writer, typed_ast, 0);
 
     // IR
+    var files: std.ArrayList(SourceFile) = .empty;
+    for (modules) |m| {
+        try files.append(allocator, .{
+            .id = m.id,
+            .name = m.program.module_header.name,
+            .path = m.path,
+            .source = m.source,
+        });
+    }
+
     var ir: IglotIR = .init();
 
-    const ir_module = try ir.buildModules(allocator, typed_programs.items, sema.global_order.items) orelse {
+    const ir_module = try ir.buildModules(allocator, typed_programs.items, sema.global_order.items, files.items) orelse {
         ir.deinit(allocator);
         return;
     };
@@ -145,7 +156,7 @@ pub fn run(ctx: *Context) !void {
     });
     defer iglot_vm.deinit(allocator);
 
-    _ = try iglot_vm.run(allocator, module.entry);
+    _ = try iglot_vm.run(allocator, module.entry, writer, &dye);
 }
 
 fn renderSemaDiagnostics(

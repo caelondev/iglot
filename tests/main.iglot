@@ -1,19 +1,35 @@
 module main;
 
+struct Employee: {
+  id :: int,
+  boss :: ?Employee,
+}
+
 fn main() void: {
-  a ::= 10;
-  b ::= a + 5;
-  c ::= b * 2;
-  d ::= c - 3;
-  e ::= d * 4;
-  f ::= e + 7;
-  g ::= f * 2;
+  ceo :: Employee = { .id = 1, .boss = null };
+  vp :: Employee = { .id = 2, .boss = ceo };
+  director :: Employee = { .id = 3, .boss = vp };
+  manager :: Employee = { .id = 4, .boss = director };
+  intern :: Employee = { .id = 5, .boss = manager };
 
-  println#({ g });
+  println#({ "escalating a request from employee 5:" });
+  run_escalations(intern, 8);
+}
 
-  unused_a ::= 100;
-  unused_b ::= unused_a + 20;
-  unused_c ::= unused_b * 3;
-  unused_d ::= unused_c - 10;
-  unused_e ::= unused_d * 5;
+fn run_escalations(start :: Employee, max_hops :: int) void: {
+  for hops in 0..max_hops: {
+    print#({ "hops=" });
+    print#({ hops });
+    print#({ " -> approver " });
+    println#({ approve(start, hops) });
+  }
+}
+
+fn approve(start :: Employee, hops :: int) int: {
+  return escalate(start, hops);
+}
+
+fn escalate(e :: Employee, hops :: int) int: {
+  if hops == 0: return e.id;
+  return escalate(e.boss.?, hops - 1);
 }

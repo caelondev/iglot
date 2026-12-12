@@ -31,7 +31,7 @@ pub fn renderDiagnostics(
 }
 
 /// writes the `:: path:line:column` header.
-fn writeLocation(
+pub fn writeLocation(
     writer: *std.Io.Writer,
     dye: *InkDye.RuntimeChameleon,
     file_path: []const u8,
@@ -124,7 +124,7 @@ fn computeCommonTrim(expanded_lines: []const []const u8) usize {
 }
 
 /// renders the source lines covered by `span`.
-fn renderSnippet(
+pub fn renderSnippet(
     writer: *std.Io.Writer,
     allocator: std.mem.Allocator,
     dye: *InkDye.RuntimeChameleon,

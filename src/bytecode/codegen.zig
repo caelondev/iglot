@@ -1,6 +1,7 @@
 const std = @import("std");
 const bc = @import("bytecode.zig");
 const Module = @import("module.zig").Module;
+const Span = @import("../frontend/lexer/tokens.zig").Span;
 const IrModule = @import("../middle_end/ir/module.zig").Module;
 const IrVReg = @import("../middle_end/ir/instruction.zig").VReg;
 const IrInstruction = @import("../middle_end/ir/instruction.zig").Instruction;
@@ -39,6 +40,7 @@ pub const IglotCodegen = struct {
     pub fn generate(self: *Self, allocator: std.mem.Allocator, ir_module: *const IrModule) !*Module {
         self.module.global_count = @intCast(ir_module.globals.items.len);
         try self.module.struct_descs.appendSlice(allocator, ir_module.struct_descs.items);
+        try self.module.files.appendSlice(allocator, ir_module.files.items);
 
         for (ir_module.functions.items) |f| {
             const id = try self.module.declareFunction(allocator, f.function_name, @intCast(f.params.items.len), f.ret_type);
@@ -56,6 +58,7 @@ pub const IglotCodegen = struct {
             for (f.blocks.items) |block| {
                 self.next_block = nextBlockId(f.blocks.items, block.id.id);
                 for (block.instructions.items) |ins| {
+                    self.module.cur_loc = .{ .file = ins.file, .span = ins.span };
                     try self.genInstruction(allocator, ins);
                 }
             }

@@ -1,7 +1,9 @@
 const std = @import("std");
 const bc = @import("bytecode.zig");
 const SemaType = @import("../frontend/sema/type_table.zig").SemaType;
+const Span = @import("../frontend/lexer/tokens.zig").Span;
 const StructDesc = @import("../middle_end/ir/module.zig").StructDesc;
+const SourceFile = @import("../middle_end/ir/module.zig").SourceFile;
 
 pub const Function = struct {
     name: []const u8,
@@ -10,6 +12,7 @@ pub const Function = struct {
     reg_count: u16 = 0,
     code: std.ArrayList(bc.Instruction),
     ret_type: SemaType,
+    locs: std.ArrayList(Location) = .empty,
 
     pub fn init(name: []const u8, param_count: u16, ret_type: SemaType) Function {
         return .{
@@ -23,6 +26,7 @@ pub const Function = struct {
 
     pub fn deinit(self: *Function, allocator: std.mem.Allocator) void {
         self.code.deinit(allocator);
+        self.locs.deinit(allocator);
     }
 };
 
@@ -86,6 +90,11 @@ pub const ConstantPool = struct {
     }
 };
 
+pub const Location = struct {
+    file: u32,
+    span: Span,
+};
+
 pub const Module = struct {
     functions: std.ArrayList(Function),
     struct_descs: std.ArrayList(StructDesc),
@@ -93,6 +102,8 @@ pub const Module = struct {
     global_count: u32,
     entry: ?u32,
     init_fn: ?u32,
+    cur_loc: Location = .{ .file = 0, .span = std.mem.zeroes(Span) },
+    files: std.ArrayList(SourceFile),
 
     const Self = @This();
     pub fn init() Self {
@@ -103,6 +114,7 @@ pub const Module = struct {
             .entry = null,
             .init_fn = null,
             .struct_descs = .empty,
+            .files = .empty,
         };
     }
 
@@ -119,7 +131,15 @@ pub const Module = struct {
 
     pub fn emit(self: *Self, allocator: std.mem.Allocator, func_ref: u32, inst: bc.Instruction) !u32 {
         const code = &self.functions.items[func_ref].code;
+        const locs = &self.functions.items[func_ref].locs;
+
         try code.append(allocator, inst);
+        try locs.append(allocator, self.cur_loc);
         return @intCast(code.items.len - 1);
+    }
+
+    pub fn fileById(self: *const Self, id: u32) ?*const SourceFile {
+        for (self.files.items) |*f| if (f.id == id) return f;
+        return null;
     }
 };

@@ -1,5 +1,6 @@
 const std = @import("std");
 const SemaType = @import("../../frontend/sema/type_table.zig").SemaType;
+const Span = @import("../../frontend/lexer/tokens.zig").Span;
 
 pub const VReg = struct { id: u32 };
 
@@ -79,6 +80,8 @@ pub const Instruction = struct {
     result: ?VReg,
     operands: []const VReg,
     data: Data,
+    span: Span = .empty(),
+    file: u32 = 0,
 
     pub const Data = union(enum) {
         none: void,

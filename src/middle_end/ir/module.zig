@@ -9,10 +9,18 @@ pub const StructDesc = struct {
     field_names: []const []const u8,
 };
 
+pub const SourceFile = struct {
+    id: u32,
+    name: []const u8,
+    path: []const u8,
+    source: []const u8,
+};
+
 pub const Module = struct {
     functions: std.ArrayListUnmanaged(*Function),
     function_names: std.StringHashMapUnmanaged(u32),
     globals: std.ArrayList(inst.Global),
+    files: std.ArrayList(SourceFile) = .empty,
     struct_descs: std.ArrayList(StructDesc) = .empty,
     next_function_id: u32,
 

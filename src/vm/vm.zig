@@ -1,7 +1,9 @@
 const std = @import("std");
+const InkDye = @import("inkdye");
 const bc = @import("../bytecode/bytecode.zig");
 const builtins = @import("builtins.zig");
 const singleton = @import("singleton.zig");
+const crash = @import("crash_report.zig");
 const Module = @import("../bytecode/module.zig").Module;
 const IglotValue = @import("values.zig").IglotValue;
 const ObjectHeap = @import("object_heap.zig").ObjectHeap;
@@ -18,6 +20,7 @@ pub const IglotRuntimeError = error{
 } || builtins.BuiltinIglotFunctionError;
 
 pub const CallFrame = struct {
+    id: u32,
     code: []const bc.Instruction, // what this frame executes, fetched with code[pc]
     pc: u32, // next instruction in that code
     base: u32, // where this frame's r0 sits in the shared register stack
@@ -32,6 +35,7 @@ pub const IglotVM = struct {
     frames: std.ArrayList(CallFrame),
     object_heap: ObjectHeap,
     ctx: builtins.Context,
+    payload: crash.Payload,
 
     const Self = @This();
 
@@ -43,6 +47,7 @@ pub const IglotVM = struct {
             .frames = .empty,
             .object_heap = .init(ctx.gpa),
             .ctx = ctx,
+            .payload = .none,
         };
     }
 
@@ -53,7 +58,21 @@ pub const IglotVM = struct {
         self.object_heap.deinit();
     }
 
-    pub fn run(self: *Self, allocator: std.mem.Allocator, entry: ?u32) !IglotValue {
+    pub fn run(
+        self: *Self,
+        allocator: std.mem.Allocator,
+        entry: ?u32,
+        w: *std.Io.Writer,
+        dye: *InkDye.RuntimeChameleon,
+    ) IglotRuntimeError!IglotValue {
+        return self.runInner(allocator, entry) catch |e| {
+            crash.report(w, dye, allocator, self.module, self.frames.items, self.payload, e) catch {};
+            w.flush() catch {};
+            std.process.exit(crash.exitCode(e));
+        };
+    }
+
+    pub fn runInner(self: *Self, allocator: std.mem.Allocator, entry: ?u32) !IglotValue {
         try self.validateModule(entry);
         try self.globals.appendNTimes(allocator, undefined, self.module.global_count);
         if (self.module.init_fn) |f| _ = try self.execute(allocator, f);
@@ -71,6 +90,7 @@ pub const IglotVM = struct {
         const end = base + func.reg_count;
         if (end > self.regs.items.len) try self.regs.resize(allocator, end);
         try self.frames.append(allocator, .{
+            .id = func_id,
             .code = func.code.items,
             .pc = 0,
             .base = base,
@@ -234,7 +254,7 @@ pub const IglotVM = struct {
                     };
 
                     const arr = self.object_heap.resolveRef(regs[ins.b].heap_ref).array;
-                    if (idx < 0 or idx >= arr.len) return error.IndexOutOfBounds;
+                    if (idx < 0 or idx >= arr.len) return self.indexOob(idx, arr.len);
 
                     regs[ins.a] = arr.elements[@intCast(idx)];
                 },
@@ -312,6 +332,11 @@ pub const IglotVM = struct {
                 },
             }
         }
+    }
+
+    inline fn indexOob(self: *Self, idx: i128, len: usize) IglotRuntimeError {
+        self.payload = .{ .index = .{ .index = idx, .len = len } };
+        return error.IndexOutOfBounds;
     }
 };
 

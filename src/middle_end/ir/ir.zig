@@ -4,8 +4,10 @@ const typed_ast = @import("../../frontend/sema/typed_ast.zig");
 const ast = @import("../../frontend/parser/ast.zig");
 const tt = @import("../../frontend/sema/type_table.zig");
 const builtins = @import("../../vm/builtins.zig");
+const Span = @import("../../frontend/lexer/tokens.zig").Span;
 const IglotModule = @import("../../driver/module.zig").IglotModule;
 const Module = @import("module.zig").Module;
+const SourceFile = @import("module.zig").SourceFile;
 const Function = @import("function.zig").Function;
 const Params = @import("function.zig").Params;
 const BasicBlock = @import("basic_block.zig").BasicBlock;
@@ -67,6 +69,7 @@ pub const IglotIR = struct {
     current_fn: *Function,
     current_block: *BasicBlock,
     current_scope: *ScopeStack,
+    cur_span: Span,
 
     loop_stack: std.ArrayList(LoopContext),
     block_expr_stack: std.ArrayList(BlockExpressionContext),
@@ -84,6 +87,8 @@ pub const IglotIR = struct {
             .current_scope = undefined,
             .current_fn = undefined,
             .current_block = undefined,
+            .cur_span = .empty(),
+
             .loop_stack = .empty,
             .block_expr_stack = .empty,
 
@@ -100,10 +105,17 @@ pub const IglotIR = struct {
         self.current_scope.deinit(allocator);
     }
 
-    pub fn buildModules(self: *Self, allocator: std.mem.Allocator, programs: []typed_ast.TypedProgram, globals: []const OrderedGlobals) !?*Module {
+    pub fn buildModules(
+        self: *Self,
+        allocator: std.mem.Allocator,
+        programs: []typed_ast.TypedProgram,
+        globals: []const OrderedGlobals,
+        files: []const SourceFile,
+    ) !?*Module {
         // the entry module is always last
         const entry = programs[programs.len - 1].module_id;
         self.entry_module = entry;
+        try self.module.files.appendSlice(allocator, files);
 
         const init_fn = try self.module.createFunction(allocator, "@$__global_init", &.{}, .void);
         const entry_bb = try init_fn.newBlock(allocator, "entry");
@@ -275,6 +287,10 @@ pub const IglotIR = struct {
     }
 
     pub fn buildExpression(self: *Self, allocator: std.mem.Allocator, expr: *const typed_ast.TypedExpr) anyerror!?inst.VReg {
+        const saved_span = self.cur_span;
+        self.cur_span = expr.span;
+        defer self.cur_span = saved_span;
+
         const sema_type = expr.sem_type;
 
         return switch (expr.kind) {
@@ -386,7 +402,10 @@ pub const IglotIR = struct {
     }
 
     pub fn emit(self: *Self, allocator: std.mem.Allocator, instruction: inst.Instruction) !void {
-        try self.current_block.instructions.append(allocator, instruction);
+        var i = instruction;
+        if (i.span.line_start == 0) i.span = self.cur_span;
+        i.file = self.current_module;
+        try self.current_block.instructions.append(allocator, i);
     }
 
     pub const Branch = union(enum) {
