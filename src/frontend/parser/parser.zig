@@ -519,7 +519,6 @@ pub const IglotParser = struct {
                     depth -= 1;
                     if (depth == 0) {
                         self.nextToken();
-                        self.panic_mode = false;
                         return;
                     }
                 },

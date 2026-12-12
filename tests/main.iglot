@@ -1,35 +1,26 @@
 module main;
 
-struct Employee: {
-  id :: int,
-  boss :: ?Employee,
-}
-
 fn main() void: {
-  ceo :: Employee = { .id = 1, .boss = null };
-  vp :: Employee = { .id = 2, .boss = ceo };
-  director :: Employee = { .id = 3, .boss = vp };
-  manager :: Employee = { .id = 4, .boss = director };
-  intern :: Employee = { .id = 5, .boss = manager };
+    rule :: [8]int = { 0, 1, 1, 1, 0, 1, 1, 0 };
+    cur :: [24]int = {
+        0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 1,
+    };
 
-  println#({ "escalating a request from employee 5:" });
-  run_escalations(intern, 8);
-}
+    for gen in 0..24: {
+        for cell in cur: {
+            if cell == 1: { print#({"#"}); } else: { print#({"."}); }
+        }
+        println#({""});
 
-fn run_escalations(start :: Employee, max_hops :: int) void: {
-  for hops in 0..max_hops: {
-    print#({ "hops=" });
-    print#({ hops });
-    print#({ " -> approver " });
-    println#({ approve(start, hops) });
-  }
-}
-
-fn approve(start :: Employee, hops :: int) int: {
-  return escalate(start, hops);
-}
-
-fn escalate(e :: Employee, hops :: int) int: {
-  if hops == 0: return e.id;
-  return escalate(e.boss.?, hops - 1);
+        left :: int = 0;
+        for i in 0..24: {
+            center :: int = cur.[i];
+            right :: int = 0;
+            if i < 23: { right = cur.[i + 1]; }
+            cur.[i] = rule.[left * 4 + center * 2 + right];
+            left = center;
+        }
+    }
 }
