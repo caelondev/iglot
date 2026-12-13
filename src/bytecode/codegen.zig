@@ -99,6 +99,7 @@ pub const IglotCodegen = struct {
             .store_global => try self.emit(allocator, .ri(.ig_store_global, try self.reg(ins.operands[0]), ins.data.global.id)),
             .load_global => try self.emit(allocator, .ri(.ig_load_global, try self.reg(ins.result.?), ins.data.global.id)),
             .array_pack => try self.genArrayPack(allocator, ins),
+            .dyn_array_pack => try self.genDynArrayPack(allocator, ins),
             .struct_pack => try self.genStructPack(allocator, ins),
 
             .param => try self.emit(allocator, .ri(.ig_load_param, try self.reg(ins.result.?), ins.operands[0].id)),
@@ -131,6 +132,8 @@ pub const IglotCodegen = struct {
             .call_builtin => try self.genBuiltinCall(allocator, ins),
             .array_get => try self.emit(allocator, .rrr(.ig_array_get, try self.reg(ins.result.?), try self.reg(ins.operands[0]), try self.reg(ins.data.index))),
             .array_set => try self.emit(allocator, .rrr(.ig_array_set, try self.reg(ins.operands[0]), try self.reg(ins.data.index), try self.reg(ins.operands[1]))),
+            .dyn_array_get => try self.emit(allocator, .rrr(.ig_dyn_array_get, try self.reg(ins.result.?), try self.reg(ins.operands[0]), try self.reg(ins.data.index))),
+            .dyn_array_set => try self.emit(allocator, .rrr(.ig_dyn_array_set, try self.reg(ins.operands[0]), try self.reg(ins.data.index), try self.reg(ins.operands[1]))),
             .struct_get => {
                 try self.emit(allocator, .rr(.ig_struct_get, try self.reg(ins.result.?), try self.reg(ins.operands[0])));
                 try self.emit(allocator, .i(.ig_extra, ins.data.field_index));
@@ -245,7 +248,7 @@ pub const IglotCodegen = struct {
     }
 
     fn instructionCount(ins: IrInstruction, next: ?u32) u32 {
-        if (ins.op == .array_pack) return 1 + packCopies(ins.operands);
+        if (ins.op == .array_pack or ins.op == .dyn_array_pack) return 1 + packCopies(ins.operands);
         if (ins.op == .struct_pack) return 2 + packCopies(ins.operands);
 
         return switch (ins.data) {
@@ -294,6 +297,11 @@ pub const IglotCodegen = struct {
     fn genArrayPack(self: *Self, allocator: std.mem.Allocator, inst: IrInstruction) !void {
         const base = try self.genPackBase(allocator, inst.operands);
         try self.emit(allocator, .rrr(.ig_array_pack, try self.reg(inst.result.?), base, @intCast(inst.operands.len)));
+    }
+
+    fn genDynArrayPack(self: *Self, allocator: std.mem.Allocator, inst: IrInstruction) !void {
+        const base = try self.genPackBase(allocator, inst.operands);
+        try self.emit(allocator, .rrr(.ig_dyn_array_pack, try self.reg(inst.result.?), base, @intCast(inst.operands.len)));
     }
 
     fn genStructPack(self: *Self, allocator: std.mem.Allocator, inst: IrInstruction) !void {

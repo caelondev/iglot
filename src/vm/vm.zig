@@ -238,6 +238,10 @@ pub const IglotVM = struct {
                     const elems = regs[ins.b..][0..ins.c];
                     regs[ins.a] = .{ .heap_ref = try self.object_heap.createArray(elems) };
                 },
+                .ig_dyn_array_pack => {
+                    const elems = regs[ins.b..][0..ins.c];
+                    regs[ins.a] = .{ .heap_ref = try self.object_heap.createDynamicArray(elems) };
+                },
                 .ig_struct_pack => {
                     const extra = frame.code[frame.pc];
                     frame.pc += 1;
@@ -268,6 +272,31 @@ pub const IglotVM = struct {
 
                     const arr = self.object_heap.resolveRef(regs[ins.a].heap_ref).array;
                     if (idx < 0 or idx >= arr.len) return error.IndexOutOfBounds;
+
+                    arr.elements[@intCast(idx)] = regs[ins.c];
+                },
+                .ig_dyn_array_get => {
+                    const idx = switch (regs[ins.c]) {
+                        .int => |i| i,
+                        .wideint => |i| i,
+                        else => unreachable,
+                    };
+
+                    const arr = self.object_heap.resolveRef(regs[ins.b].heap_ref).dynamic_array;
+                    if (idx < 0 or idx >= arr.len) return self.indexOob(idx, arr.len);
+
+                    regs[ins.a] = arr.elements[@intCast(idx)];
+                },
+
+                .ig_dyn_array_set => {
+                    const idx = switch (regs[ins.b]) {
+                        .int => |i| i,
+                        .wideint => |i| i,
+                        else => unreachable,
+                    };
+
+                    const arr = self.object_heap.resolveRef(regs[ins.a].heap_ref).dynamic_array;
+                    if (idx < 0 or idx >= arr.len) return self.indexOob(idx, arr.len);
 
                     arr.elements[@intCast(idx)] = regs[ins.c];
                 },
@@ -326,10 +355,7 @@ pub const IglotVM = struct {
 
                 .ig_nop => {},
 
-                else => {
-                    std.debug.print("vm: unimplemented opcode {s}\n", .{@tagName(ins.op)});
-                    return error.UnimplementedOpcode;
-                },
+                else => return error.UnimplementedOpcode,
             }
         }
     }

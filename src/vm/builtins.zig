@@ -221,6 +221,7 @@ fn writeTypeName(out: *std.Io.Writer, vm: *IglotVM, v: IglotValue) std.Io.Writer
         .heap_ref => |ref| switch (vm.object_heap.resolveRef(ref).*) {
             .string => try out.writeAll("string"),
             .array => try out.writeAll("array"),
+            .dynamic_array => try out.writeAll("dynamic_array"),
             .struct_init => |s| try out.writeAll(s.desc.name),
         },
     }
@@ -228,7 +229,7 @@ fn writeTypeName(out: *std.Io.Writer, vm: *IglotVM, v: IglotValue) std.Io.Writer
 
 fn writeArgs(out: *std.Io.Writer, obj_heap: *ObjectHeap, args_value: IglotValue) std.Io.Writer.Error!void {
     const obj = obj_heap.resolveRef(args_value.heap_ref);
-    const elems = obj.array.elements;
+    const elems: []IglotValue = if (obj.* == .array) obj.array.elements else obj.dynamic_array.elements;
 
     for (elems, 0..) |value, i| {
         if (i != 0) try out.writeAll(" ");
@@ -246,6 +247,35 @@ fn writeHeapValue(out: *std.Io.Writer, obj_heap: *ObjectHeap, obj: *Object, nest
                 return;
             }
             try out.writeAll(s.bytes);
+        },
+        .dynamic_array => |a| {
+            if (a.elements.len == 0) {
+                try out.writeAll("{}");
+                return;
+            }
+
+            const is_array = switch (a.elements[0]) {
+                .heap_ref => |r| blk: {
+                    const v = obj_heap.resolveRef(r);
+                    break :blk v.* == .array;
+                },
+                else => false,
+            };
+
+            try out.writeAll("{");
+            if (is_array)
+                try out.writeAll(" ");
+
+            for (a.elements, 0..) |value, i| {
+                try writeValue(out, obj_heap, value, true);
+                if (a.elements.len > i + 1) {
+                    try out.writeAll(", ");
+                }
+            }
+
+            if (is_array)
+                try out.writeAll(" ");
+            try out.writeAll("}");
         },
         .array => |a| {
             if (a.elements.len == 0) {

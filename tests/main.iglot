@@ -1,6 +1,7 @@
 module main;
 
 fn main() void: {
-  array :: [dyn]int = {};
-  println#(array);
+  array :: [dyn]int = { 1,2,3,4,5 };
+  array.[0] = 100;
+  println#({ array.[0], array });
 }

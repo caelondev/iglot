@@ -5,6 +5,7 @@ const IglotValue = @import("values.zig").IglotValue;
 pub const Object = union(enum) {
     string: String,
     array: Array,
+    dynamic_array: DynamicArray,
     struct_init: StructInit,
 
     pub const String = struct {
@@ -12,6 +13,11 @@ pub const Object = union(enum) {
     };
 
     pub const Array = struct {
+        elements: []IglotValue,
+        len: usize,
+    };
+
+    pub const DynamicArray = struct {
         elements: []IglotValue,
         len: usize,
     };

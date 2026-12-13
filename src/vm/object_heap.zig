@@ -42,6 +42,21 @@ pub const ObjectHeap = struct {
         return self.appendObject(obj);
     }
 
+    pub fn createDynamicArray(self: *Self, elems: []IglotValue) !usize {
+        const e = try self.allocator.dupe(IglotValue, elems);
+        errdefer self.allocator.free(e);
+
+        const obj = try self.allocator.create(Object);
+        errdefer self.allocator.destroy(obj);
+
+        obj.* = .{ .dynamic_array = .{
+            .len = elems.len,
+            .elements = e,
+        } };
+
+        return self.appendObject(obj);
+    }
+
     pub fn createStructInit(self: *Self, desc: *const StructDesc, fields: []IglotValue) !usize {
         const f = try self.allocator.dupe(IglotValue, fields);
         errdefer self.allocator.free(f);
@@ -72,6 +87,7 @@ pub const ObjectHeap = struct {
             switch (obj.*) {
                 .string => |s| self.allocator.free(s.bytes),
                 .array => |a| self.allocator.free(a.elements),
+                .dynamic_array => |a| self.allocator.free(a.elements),
                 .struct_init => |s| self.allocator.free(s.fields),
             }
             self.allocator.destroy(obj);

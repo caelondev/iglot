@@ -111,13 +111,18 @@ pub const IglotOpcode = enum(u8) {
     ig_array_pack = 0xD4,
     ig_array_get = 0xD5,
     ig_array_set = 0xD6,
+
     ig_struct_pack = 0xD7,
     ig_struct_get = 0xD8,
     ig_struct_set = 0xD9,
 
-    ig_null_unwrap = 0xDA,
-    ig_ne_null = 0xDB,
-    ig_eq_null = 0xDC,
+    ig_dyn_array_pack = 0xDA,
+    ig_dyn_array_get = 0xDB,
+    ig_dyn_array_set = 0xDC,
+
+    ig_null_unwrap = 0xDD,
+    ig_ne_null = 0xDE,
+    ig_eq_null = 0xDF,
 
     // 0xE0 to 0xFD reserved for future instructions
 
