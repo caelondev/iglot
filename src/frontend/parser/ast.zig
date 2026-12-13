@@ -212,6 +212,7 @@ pub const ArrayExpression = struct {
 
 pub const CallExpression = struct {
     callee: *Expression,
+    type_args: []TypeExpression,
     callee_kind: CalleeKind,
     arguments: []*Expression,
 
@@ -290,6 +291,7 @@ pub const ExpressionStatement = struct {
 
 pub const FunctionDeclarationStatement = struct {
     identifier: IdentifierExpression,
+    generics: []IdentifierExpression,
     parameters: []FunctionParameter,
     body: BlockStatement,
     return_type: TypeExpression,

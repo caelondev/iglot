@@ -38,6 +38,8 @@ pub const IglotDiagnostic = struct {
         ArraySizeTypeInfer,
         IllegalArraySizeExpression,
         InvalidBuiltinCallee,
+        ExpectedTypeArgument,
+        EmptyTypeParameters,
 
         // Module Driver
         ModuleNameMismatch: struct { found: []const u8, file_name: []const u8 },
@@ -138,6 +140,8 @@ pub const IglotDiagnostic = struct {
                 .ArraySizeTypeInfer => try writer.print("cannot infer array size at type level", .{}),
                 .IllegalArraySizeExpression => try writer.print("cannot use expression for array indexing", .{}),
                 .InvalidBuiltinCallee => try writer.writeAll("expected an identifier before \"#\" in a builtin call"),
+                .ExpectedTypeArgument => try writer.writeAll("expected at least one type argument"),
+                .EmptyTypeParameters => try writer.writeAll("expected at least one type parameter"),
 
                 .ModuleNameMismatch => |m| try writer.print("module name \"{s}\" and filename \"{s}\" do not match", .{ m.found, m.file_name }),
                 .ModuleNotFound => |m| try writer.print("cannot find module \"{s}\"", .{m.name}),

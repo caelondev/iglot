@@ -95,7 +95,7 @@ pub fn parseReturnTypeExpression(
     return parseType(parser, allocator, parser.cur_tok);
 }
 
-fn parseType(
+pub fn parseType(
     parser: *IglotParser,
     allocator: std.mem.Allocator,
     tok: tokens.Token,

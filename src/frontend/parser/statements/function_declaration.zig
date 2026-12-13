@@ -13,28 +13,43 @@ pub fn parseFunctionDeclarationStatement(
     allocator: std.mem.Allocator,
 ) !?ast.Statement {
     const keyword = parser.cur_tok;
-    parser.nextToken();
+    if (!try parser.expectPeek(allocator, .identifier)) {
+        parser.skipMalformedBody();
+        return null;
+    }
     const fn_name: tokens.Token = parser.cur_tok;
+
+    const fn_generics = try parseFunctionGenerics(parser, allocator) orelse {
+        parser.skipMalformedBody();
+        return null;
+    };
 
     if (!try parser.expectPeek(allocator, .left_parenthesis)) {
         parser.skipMalformedBody();
         return null;
     }
-    const fn_params = try parseFunctionParameters(parser, allocator) orelse return null;
-    const fn_end_params_span = parser.cur_tok.span;
 
-    var return_type: ast.TypeExpression = undefined;
+    const fn_params = try parseFunctionParameters(parser, allocator) orelse {
+        parser.skipMalformedBody();
+        return null;
+    };
+    const fn_end_params_span = parser.cur_tok.span; // cur = ')'
 
-    if (parser.peek_tok.kind == .colon) {
+    if (parser.peekIs(.left_brace)) {
         try parser.reportError(allocator, .{
             .span = parser.cur_tok.span,
             .severity = .err,
             .kind = .MissingType,
         });
-    } else {
-        parser.nextToken();
-        return_type = try pt.parseReturnTypeExpression(parser, allocator) orelse return null;
+        parser.skipMalformedBody();
+        return null;
     }
+
+    parser.nextToken();
+    const return_type = try pt.parseReturnTypeExpression(parser, allocator) orelse {
+        parser.skipMalformedBody();
+        return null;
+    };
 
     if (!try parser.expectPeek(allocator, .colon)) return null;
     const body = try parseBlockStatement(parser, allocator) orelse return null;
@@ -44,6 +59,7 @@ pub fn parseFunctionDeclarationStatement(
         .kind = .{
             .function_decl = .{
                 .identifier = .{ .value = fn_name.lexeme, .span = fn_name.span },
+                .generics = fn_generics,
                 .return_type = return_type,
                 .parameters = fn_params,
                 .body = body,
@@ -51,6 +67,45 @@ pub fn parseFunctionDeclarationStatement(
             },
         },
     };
+}
+
+fn parseFunctionGenerics(
+    parser: *IglotParser,
+    allocator: std.mem.Allocator,
+) !?[]ast.IdentifierExpression {
+    var generics: std.ArrayList(ast.IdentifierExpression) = .empty;
+
+    if (!parser.peekIs(.left_bracket)) {
+        return try generics.toOwnedSlice(allocator);
+    }
+
+    parser.nextToken(); // cur = '['
+    const open = parser.cur_tok;
+
+    if (parser.peekIs(.right_bracket)) {
+        try parser.reportError(allocator, .{
+            .span = Span.mergeFromSpans(open.span, parser.peek_tok.span),
+            .severity = .err,
+            .kind = .EmptyTypeParameters,
+        });
+        return null;
+    }
+
+    while (true) {
+        if (!try parser.expectPeek(allocator, .identifier)) return null;
+        try generics.append(allocator, .{
+            .value = parser.cur_tok.lexeme,
+            .span = parser.cur_tok.span,
+        });
+
+        if (!parser.peekIs(.comma)) break;
+        parser.nextToken(); // cur = comma
+        if (parser.peekIs(.right_bracket)) break; // trailing comma
+    }
+
+    if (!try parser.expectPeek(allocator, .right_bracket)) return null;
+
+    return try generics.toOwnedSlice(allocator);
 }
 
 fn parseFunctionParameters(
@@ -64,35 +119,23 @@ fn parseFunctionParameters(
         return try params.toOwnedSlice(allocator);
     }
 
-    parser.nextToken();
-
-    const first_ident = parser.cur_tok;
-    if (!try parser.expectPeek(allocator, .box_colon)) return null;
-    parser.nextToken();
-    const first_ident_type = try pt.parseTypeExpression(parser, allocator) orelse return null;
-    const first_param_span = Span.mergeFromSpans(first_ident.span, first_ident_type.span);
-
-    try params.append(allocator, .{
-        .span = first_param_span,
-        .identifier = .{ .value = first_ident.lexeme, .span = first_ident.span },
-        .param_type = first_ident_type,
-    });
-
-    while (parser.peek_tok.kind == .comma) {
-        parser.nextToken();
+    while (true) {
         parser.nextToken();
 
         const ident = parser.cur_tok;
         if (!try parser.expectPeek(allocator, .box_colon)) return null;
         parser.nextToken();
         const ident_type = try pt.parseTypeExpression(parser, allocator) orelse return null;
-        const param_span = Span.mergeFromSpans(ident.span, ident_type.span);
 
         try params.append(allocator, .{
-            .span = param_span,
+            .span = Span.mergeFromSpans(ident.span, ident_type.span),
             .identifier = .{ .value = ident.lexeme, .span = ident.span },
             .param_type = ident_type,
         });
+
+        if (parser.peek_tok.kind != .comma) break;
+        parser.nextToken(); // cur = comma
+        if (parser.peek_tok.kind == .right_parenthesis) break; // trailing comma
     }
 
     if (!try parser.expectPeek(allocator, .right_parenthesis)) return null;

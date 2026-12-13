@@ -170,6 +170,10 @@ pub const led_exprs = [_]LeftDenotedExpr{
         .callback = @import("led/call_expression.zig").parseCallExpression,
     },
     .{
+        .token_kind = .left_bracket,
+        .callback = @import("led/call_expression.zig").parseGenericCallExpression,
+    },
+    .{
         .token_kind = .hashtag,
         .callback = @import("led/call_expression.zig").parseCallBuiltinExpression,
     },

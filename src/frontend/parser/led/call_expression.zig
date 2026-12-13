@@ -1,4 +1,5 @@
 const std = @import("std");
+const pt = @import("../type/parse_type_expression.zig");
 const IglotParser = @import("../parser.zig").IglotParser;
 const parseExpression = @import("../statements/parseExpression.zig").parseExpression;
 const ast = @import("../ast.zig");
@@ -18,6 +19,7 @@ pub fn parseCallExpression(
         .span = .mergeFromSpans(left.span, parser.cur_tok.span),
         .expr = .{
             .call = .{
+                .type_args = &.{},
                 .callee = left_ptr,
                 .callee_kind = .defined,
                 .arguments = args,
@@ -45,12 +47,67 @@ pub fn parseCallBuiltinExpression(
         .span = .mergeFromSpans(left.span, parser.cur_tok.span),
         .expr = .{
             .call = .{
+                .type_args = &.{},
                 .callee = left_ptr,
                 .callee_kind = .builtin,
                 .arguments = args,
             },
         },
     };
+}
+
+pub fn parseGenericCallExpression(
+    parser: *IglotParser,
+    allocator: std.mem.Allocator,
+    left: ast.Expression,
+) !?ast.Expression {
+    const left_ptr = try allocator.create(ast.Expression);
+    left_ptr.* = left;
+
+    const types = try parseTypes(parser, allocator) orelse return null;
+
+    if (!try parser.expectPeek(allocator, .left_parenthesis)) return null;
+    const args = try parseArgs(parser, allocator) orelse return null;
+
+    return .{
+        .span = .mergeFromSpans(left.span, parser.cur_tok.span),
+        .expr = .{
+            .call = .{
+                .type_args = types,
+                .callee = left_ptr,
+                .callee_kind = .defined,
+                .arguments = args,
+            },
+        },
+    };
+}
+
+pub fn parseTypes(
+    parser: *IglotParser,
+    allocator: std.mem.Allocator,
+) !?[]ast.TypeExpression {
+    var types: std.ArrayList(ast.TypeExpression) = .empty;
+
+    if (parser.peekIs(.right_bracket)) {
+        try parser.reportError(allocator, .{
+            .span = parser.peek_tok.span,
+            .kind = .ExpectedTypeArgument,
+        });
+        return null;
+    }
+
+    while (true) {
+        parser.nextToken(); // cur = start of a type
+        const t = try pt.parseType(parser, allocator, parser.cur_tok) orelse return null;
+        try types.append(allocator, t);
+
+        if (!parser.peekIs(.comma)) break;
+        parser.nextToken(); // cur = comma
+        if (parser.peekIs(.right_bracket)) break; // trailing comma
+    }
+
+    if (!try parser.expectPeek(allocator, .right_bracket)) return null;
+    return try types.toOwnedSlice(allocator);
 }
 
 pub fn parseArgs(

@@ -1,7 +1,13 @@
 module main;
 
 fn main() void: {
-  array :: [dyn]int = { 1,2,3,4,5 };
-  array.[0] = 100;
-  println#({ array.[0], array });
+  -- inferred type
+  println({ add(100, 50) });
+
+  -- explicit type
+  println({ add[int](100, 50) });
+}
+
+fn add[T](a :: T, b :: T) T: {
+  return a + b;
 }
