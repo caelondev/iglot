@@ -85,6 +85,7 @@ export default grammar({
     function_decl: $ => seq(
       "fn",
       field("name", $.identifier),
+      optional($.generic_param),
       "(",
       field("parameters", optional($.params)),
       ")",
@@ -96,6 +97,7 @@ export default grammar({
       "::",
       field("type", $._type),
     ),
+    generic_param: $ => seq("[", commaSep1($.identifier), "]"),
     params: $ => commaSep1($.parameter),
 
     block: $ => prec(2, seq(
@@ -226,6 +228,7 @@ export default grammar({
       $.return_expr,
       $.block_expr,
       $.prop_expr,
+      $.generic_inst
     ),
 
     boolean: $ => choice("true", "false"),
@@ -237,6 +240,7 @@ export default grammar({
     string: $ => /"([^"\\]|\\.)*"/,
     group: $ => seq("(", $._expression, ")"),
     call: $ => prec.left(PREC.postfix, seq(field("callee", $._expression), "(", optional(commaSep1($._expression)), ")")),
+    generic_inst: $ => prec.left(PREC.postfix, seq(field("left", $._expression), $.generic_param)),
 
     tag: $ => "#",
     builtin_call: $ => prec.left(PREC.postfix, seq(field("callee", $.identifier), $.tag, "(", optional(commaSep1($._expression)), ")")),

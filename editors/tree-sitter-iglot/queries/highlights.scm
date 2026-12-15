@@ -64,6 +64,8 @@
 ; types
 (primitive_type) @type.builtin
 (type_identifier) @type
+(generic_param
+  (identifier) @type)
 
 ; expression
 (integer) @number
@@ -81,9 +83,22 @@
   (tag) @function)
   (#set! priority 110))
 
+(generic_inst
+  left: (identifier) @type)
+
+((generic_inst
+  left: (member
+    property: (identifier) @type))
+  (#set! priority 110))
+
 ((call
   callee: (member
     property: (identifier) @function.method))
+  (#set! priority 110))
+
+((call
+  callee: (generic_inst
+    left: (identifier) @function.method))
   (#set! priority 110))
 
 (bare_brace

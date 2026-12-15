@@ -64,6 +64,10 @@
           "named": true
         },
         {
+          "type": "generic_inst",
+          "named": true
+        },
+        {
           "type": "group",
           "named": true
         },
@@ -167,6 +171,10 @@
             "named": true
           },
           {
+            "type": "generic_inst",
+            "named": true
+          },
+          {
             "type": "group",
             "named": true
           },
@@ -246,6 +254,10 @@
           },
           {
             "type": "float",
+            "named": true
+          },
+          {
+            "type": "generic_inst",
             "named": true
           },
           {
@@ -341,6 +353,10 @@
           "named": true
         },
         {
+          "type": "generic_inst",
+          "named": true
+        },
+        {
           "type": "group",
           "named": true
         },
@@ -425,6 +441,10 @@
           },
           {
             "type": "float",
+            "named": true
+          },
+          {
+            "type": "generic_inst",
             "named": true
           },
           {
@@ -565,6 +585,10 @@
           },
           {
             "type": "float",
+            "named": true
+          },
+          {
+            "type": "generic_inst",
             "named": true
           },
           {
@@ -730,6 +754,10 @@
           "named": true
         },
         {
+          "type": "generic_inst",
+          "named": true
+        },
+        {
           "type": "group",
           "named": true
         },
@@ -821,6 +849,10 @@
             "named": true
           },
           {
+            "type": "generic_inst",
+            "named": true
+          },
+          {
             "type": "group",
             "named": true
           },
@@ -901,6 +933,10 @@
         },
         {
           "type": "float",
+          "named": true
+        },
+        {
+          "type": "generic_inst",
           "named": true
         },
         {
@@ -1077,6 +1113,10 @@
             "named": true
           },
           {
+            "type": "generic_inst",
+            "named": true
+          },
+          {
             "type": "group",
             "named": true
           },
@@ -1172,6 +1212,10 @@
           },
           {
             "type": "float",
+            "named": true
+          },
+          {
+            "type": "generic_inst",
             "named": true
           },
           {
@@ -1318,6 +1362,10 @@
           "named": true
         },
         {
+          "type": "generic_inst",
+          "named": true
+        },
+        {
           "type": "group",
           "named": true
         },
@@ -1452,6 +1500,16 @@
           }
         ]
       }
+    },
+    "children": {
+      "multiple": false,
+      "required": false,
+      "types": [
+        {
+          "type": "generic_param",
+          "named": true
+        }
+      ]
     }
   },
   {
@@ -1496,6 +1554,123 @@
         },
         {
           "type": "type_identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "generic_inst",
+    "named": true,
+    "fields": {
+      "left": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "assign",
+            "named": true
+          },
+          {
+            "type": "bare_brace",
+            "named": true
+          },
+          {
+            "type": "binary_expression",
+            "named": true
+          },
+          {
+            "type": "block_expr",
+            "named": true
+          },
+          {
+            "type": "boolean",
+            "named": true
+          },
+          {
+            "type": "break_expr",
+            "named": true
+          },
+          {
+            "type": "builtin_call",
+            "named": true
+          },
+          {
+            "type": "call",
+            "named": true
+          },
+          {
+            "type": "continue_expr",
+            "named": true
+          },
+          {
+            "type": "float",
+            "named": true
+          },
+          {
+            "type": "generic_inst",
+            "named": true
+          },
+          {
+            "type": "group",
+            "named": true
+          },
+          {
+            "type": "identifier",
+            "named": true
+          },
+          {
+            "type": "index",
+            "named": true
+          },
+          {
+            "type": "integer",
+            "named": true
+          },
+          {
+            "type": "member",
+            "named": true
+          },
+          {
+            "type": "null",
+            "named": true
+          },
+          {
+            "type": "prop_expr",
+            "named": true
+          },
+          {
+            "type": "return_expr",
+            "named": true
+          },
+          {
+            "type": "string",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "generic_param",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "generic_param",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
           "named": true
         }
       ]
@@ -1547,6 +1722,10 @@
         },
         {
           "type": "float",
+          "named": true
+        },
+        {
+          "type": "generic_inst",
           "named": true
         },
         {
@@ -1650,6 +1829,10 @@
         },
         {
           "type": "for_stmt",
+          "named": true
+        },
+        {
+          "type": "generic_inst",
           "named": true
         },
         {
@@ -1812,6 +1995,10 @@
             "named": true
           },
           {
+            "type": "generic_inst",
+            "named": true
+          },
+          {
             "type": "group",
             "named": true
           },
@@ -1891,6 +2078,10 @@
           },
           {
             "type": "float",
+            "named": true
+          },
+          {
+            "type": "generic_inst",
             "named": true
           },
           {
@@ -1994,6 +2185,10 @@
           },
           {
             "type": "float",
+            "named": true
+          },
+          {
+            "type": "generic_inst",
             "named": true
           },
           {
@@ -2292,6 +2487,10 @@
           "named": true
         },
         {
+          "type": "generic_inst",
+          "named": true
+        },
+        {
           "type": "group",
           "named": true
         },
@@ -2406,6 +2605,10 @@
           "named": true
         },
         {
+          "type": "generic_inst",
+          "named": true
+        },
+        {
           "type": "group",
           "named": true
         },
@@ -2490,6 +2693,10 @@
           },
           {
             "type": "float",
+            "named": true
+          },
+          {
+            "type": "generic_inst",
             "named": true
           },
           {
@@ -2659,6 +2866,10 @@
             "named": true
           },
           {
+            "type": "generic_inst",
+            "named": true
+          },
+          {
             "type": "group",
             "named": true
           },
@@ -2742,6 +2953,10 @@
           },
           {
             "type": "float",
+            "named": true
+          },
+          {
+            "type": "generic_inst",
             "named": true
           },
           {
@@ -2830,6 +3045,10 @@
         },
         {
           "type": "float",
+          "named": true
+        },
+        {
+          "type": "generic_inst",
           "named": true
         },
         {
@@ -3041,6 +3260,10 @@
             "named": true
           },
           {
+            "type": "generic_inst",
+            "named": true
+          },
+          {
             "type": "group",
             "named": true
           },
@@ -3138,6 +3361,10 @@
         },
         {
           "type": "for_stmt",
+          "named": true
+        },
+        {
+          "type": "generic_inst",
           "named": true
         },
         {

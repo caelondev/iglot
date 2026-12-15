@@ -1,19 +1,15 @@
 module main;
 
-import mathx;
+fn add[T](a :: T, b :: T) T: {
+  return a + b;
+}
 
-fn square[T](x :: T) T: {
-  return x + x;
+fn apply[T](f :: fn (T, T) T, a :: T, b :: T) T: {
+  return f(a, b);
 }
 
 fn main() void: {
-  println#({ "local square", square[int](5) });
-  println#({ "mathx.square", mathx.square[int](5) });
-  println#({ "sum3", mathx.sum3[int](1, 2, 3), mathx.sum3[wideint](1w, 2w, 3w) });
-
-  sq ::= mathx.square[int];
-  println#({ "module fn value", sq(6), type_of#(sq) });
-
-  println#({ "pair_first", mathx.pair_first[int, string](1, "x") });
-  println#({ "annotated", mathx.annotated[string]("typed") });
+  f ::= add[int];
+  println#({ f(1, 2) });
+  println#({ apply[int](add[int], 3, 4) });
 }
