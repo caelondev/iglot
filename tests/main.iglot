@@ -1,13 +1,19 @@
 module main;
 
-fn main() void: {
-  -- inferred type
-  println({ add(100, 50) });
+import mathx;
 
-  -- explicit type
-  println({ add[int](100, 50) });
+fn square[T](x :: T) T: {
+  return x + x;
 }
 
-fn add[T](a :: T, b :: T) T: {
-  return a + b;
+fn main() void: {
+  println#({ "local square", square[int](5) });
+  println#({ "mathx.square", mathx.square[int](5) });
+  println#({ "sum3", mathx.sum3[int](1, 2, 3), mathx.sum3[wideint](1w, 2w, 3w) });
+
+  sq ::= mathx.square[int];
+  println#({ "module fn value", sq(6), type_of#(sq) });
+
+  println#({ "pair_first", mathx.pair_first[int, string](1, "x") });
+  println#({ "annotated", mathx.annotated[string]("typed") });
 }

@@ -282,6 +282,9 @@ pub fn format(op: IglotOpcode) OperandFormat {
         .ig_array_pack,
         .ig_array_get,
         .ig_array_set,
+        .ig_dyn_array_pack,
+        .ig_dyn_array_get,
+        .ig_dyn_array_set,
         => .rrr,
 
         .ig_load_global,

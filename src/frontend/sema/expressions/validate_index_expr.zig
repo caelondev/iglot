@@ -87,6 +87,7 @@ fn indexResultType(left_t: tt.SemaType) ?tt.SemaType {
         .nullable,
         .null,
         .noreturn,
+        .generic_function,
         => null,
     };
 }
@@ -112,6 +113,7 @@ fn requiresIntegerIndex(left_t: tt.SemaType) bool {
         .nullable,
         .noreturn,
         .null,
+        .generic_function,
         => false,
     };
 }
@@ -138,6 +140,7 @@ fn isIntegerType(idx: tt.SemaType) bool {
         .@"struct",
         .noreturn,
         .null,
+        .generic_function,
         => false,
     };
 }

@@ -114,6 +114,7 @@ fn emitZero(ir: *IglotIR, allocator: std.mem.Allocator, ty: SemaType) anyerror!i
         .void,
         .null, // the literal's own type, never an element type
         .@"struct",
+        .generic_function,
         => unreachable, // sema should reject types with no zero value
     }
 

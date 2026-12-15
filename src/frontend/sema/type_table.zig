@@ -3,6 +3,17 @@ const Span = @import("../lexer/tokens.zig").Span;
 const ast = @import("../parser/ast.zig");
 const IglotSemanticAnalyzer = @import("sema.zig").IglotSemanticAnalyzer;
 
+pub const builtin_type_map: std.StaticStringMap(SemaType) = .initComptime(.{
+    .{ "string", .string },
+    .{ "char", .char },
+    .{ "int", .int },
+    .{ "wideint", .wideint },
+    .{ "float", .float },
+    .{ "double", .double },
+    .{ "bool", .bool },
+    .{ "void", .void },
+});
+
 pub const SemaArraySize = union(enum) {
     infer,
     dynamic,
@@ -39,6 +50,10 @@ pub const SemaType = union(enum) {
     nullable: *SemaType,
     null,
 
+    /// a generic fn template. only holds the decl: nothing in the signature is
+    /// resolved until an instantiation binds each generic to a real type.
+    generic_function: GenericFunction,
+
     // builtin params only, for now. used in args
     any,
 
@@ -52,6 +67,11 @@ pub const SemaType = union(enum) {
     pub const Function = struct {
         parameters: []*SemaType,
         return_type: *SemaType,
+    };
+
+    pub const GenericFunction = struct {
+        module_id: u32,
+        decl: *const ast.FunctionDeclarationStatement,
     };
 
     pub const Array = struct {
@@ -122,20 +142,9 @@ pub const SemaType = union(enum) {
         allocator: std.mem.Allocator,
         type_expr: ast.TypeExpression,
     ) anyerror!?SemaType {
-        const types: std.StaticStringMap(SemaType) = .initComptime(.{
-            .{ "string", .string },
-            .{ "char", .char },
-            .{ "int", .int },
-            .{ "wideint", .wideint },
-            .{ "float", .float },
-            .{ "double", .double },
-            .{ "bool", .bool },
-            .{ "void", .void },
-        });
-
         return switch (type_expr.kind) {
             .identifier => |i| blk: {
-                if (types.get(i)) |t| break :blk t;
+                if (builtin_type_map.get(i)) |t| break :blk t;
                 if (sema.type_table.lookupType(i)) |e| {
                     break :blk e.sem_type;
                 }
@@ -285,6 +294,15 @@ pub const SemaType = union(enum) {
             .any => try writer.writeAll("any"),
             .noreturn => try writer.writeAll("noreturn"),
             .@"struct" => |s| try writer.writeAll(s.name),
+            // prints `add[T, U]`, straight from the decl, so no second formatter
+            .generic_function => |g| {
+                try writer.print("{s}[", .{g.decl.identifier.value});
+                for (g.decl.generics, 0..) |gen, i| {
+                    if (i != 0) try writer.writeAll(", ");
+                    try writer.writeAll(gen.value);
+                }
+                try writer.writeAll("]");
+            },
             .err => unreachable,
         };
     }
@@ -315,6 +333,8 @@ pub const SemaType = union(enum) {
 
             .@"struct" => |s| s.module_id == other.@"struct".module_id and std.mem.eql(u8, s.name, other.@"struct".name),
             .nullable => |n| n.eql(other.nullable.*),
+            // two templates are the same only if they are the same decl
+            .generic_function => |g| g.decl == other.generic_function.decl,
             else => true,
         };
     }
@@ -370,12 +390,15 @@ pub const TypeEntry = struct {
 /// values (variables, params, functions) and types (struct decls).
 /// types only appear in type position, so a value can never be used as
 /// a type: `bar :: foo = {}` errors when `foo` is a variable.
+///
+/// generics bind into the types namespace: instantiating `add[int]` declares
+/// `T` as a type entry whose sem_type is `int`, and `resolve` finds it through
+/// lookupType like any struct name.
 pub const TypeTable = struct {
     scopes: std.ArrayList(Scope),
 
     const SymbolTable = std.StringHashMapUnmanaged(*TypeEntry);
 
-    /// both maps live in one scope so they can't desync.
     const Scope = struct {
         values: SymbolTable = .empty,
         types: SymbolTable = .empty,
@@ -386,6 +409,7 @@ pub const TypeTable = struct {
         }
     };
 
+    pub const Hidden = []Scope;
     const Self = @This();
 
     pub fn init(allocator: std.mem.Allocator) !Self {
@@ -406,6 +430,24 @@ pub const TypeTable = struct {
     pub fn leaveScope(self: *Self, allocator: std.mem.Allocator) void {
         var scope = self.scopes.pop() orelse unreachable;
         scope.deinit(allocator);
+    }
+
+    /// takes every scope above the global one (index 0) off the stack, so a
+    /// generic fn body checked during instantiation can't see the caller's
+    /// locals. pair with restoreHidden using the same allocator, and do
+    /// enterScope/leaveScope strictly between the two calls.
+    /// assumes the template was declared in the global scope. templates from
+    /// imported modules would need their own module's scope instead.
+    pub fn hideToGlobal(self: *Self, allocator: std.mem.Allocator) !Hidden {
+        const saved = try allocator.dupe(Scope, self.scopes.items[1..]);
+        self.scopes.shrinkRetainingCapacity(1);
+        return saved;
+    }
+
+    /// can't fail: hideToGlobal kept the capacity and anything pushed since was popped
+    pub fn restoreHidden(self: *Self, allocator: std.mem.Allocator, saved: Hidden) void {
+        self.scopes.appendSliceAssumeCapacity(saved);
+        allocator.free(saved);
     }
 
     fn current(self: *Self) *Scope {
@@ -432,8 +474,8 @@ pub const TypeTable = struct {
         return null;
     }
 
-    /// types: struct declarations. resolved by type expressions only,
-    /// so they never see variables.
+    /// types: struct declarations and bound generics. resolved by type
+    /// expressions only, so they never see variables.
     pub fn declareType(self: *Self, allocator: std.mem.Allocator, identifier: []const u8, entry: TypeEntry) !void {
         const e = try allocator.create(TypeEntry);
         e.* = entry;

@@ -4,6 +4,7 @@ const typed_ast = @import("../../frontend/sema/typed_ast.zig");
 const ast = @import("../../frontend/parser/ast.zig");
 const tt = @import("../../frontend/sema/type_table.zig");
 const builtins = @import("../../vm/builtins.zig");
+const generics = @import("../../frontend/sema/generics.zig");
 const Span = @import("../../frontend/lexer/tokens.zig").Span;
 const IglotModule = @import("../../driver/module.zig").IglotModule;
 const Module = @import("module.zig").Module;
@@ -110,6 +111,7 @@ pub const IglotIR = struct {
         allocator: std.mem.Allocator,
         programs: []typed_ast.TypedProgram,
         globals: []const OrderedGlobals,
+        instances: []const generics.InstancedFunction,
         files: []const SourceFile,
     ) !?*Module {
         // the entry module is always last
@@ -132,6 +134,10 @@ pub const IglotIR = struct {
         for (globals) |g| {
             self.current_module = g.module_id;
             try self.hoistDeclaration(allocator, g.stmt.*);
+        }
+        for (instances) |i| {
+            self.current_module = i.module_id;
+            try self.hoistFunction(allocator, &i.func);
         }
 
         // initialize globals in dependency order
@@ -156,6 +162,14 @@ pub const IglotIR = struct {
             for (prog.body) |stmt| {
                 try self.buildTopLevelStmt(allocator, stmt) orelse return null;
             }
+        }
+
+        for (instances) |i| {
+            self.current_module = i.module_id;
+            const scope_stack = try allocator.create(ScopeStack);
+            scope_stack.* = .init();
+            self.current_scope = scope_stack;
+            try buildFunctionDecl(self, allocator, &i.func) orelse return null;
         }
 
         self.current_fn = init_fn;
@@ -191,30 +205,36 @@ pub const IglotIR = struct {
 
     fn hoistDeclaration(self: *Self, allocator: std.mem.Allocator, stmt: typed_ast.TypedStmt) !void {
         switch (stmt) {
-            .function_decl => |*f| {
-                var params: std.ArrayList(Params) = .empty;
-
-                for (f.parameters, 0..) |p, i| {
-                    try params.append(allocator, .{
-                        .name = p.identifier.value,
-                        .sema_type = p.param_type,
-                        .index = @intCast(i),
-                    });
-                }
-
-                _ = try self.module.createFunction(
-                    allocator,
-                    try self.symbolName(allocator, self.current_module, f.identifier.value),
-                    try params.toOwnedSlice(allocator),
-                    f.return_type,
-                );
-            },
+            .function_decl => |*f| try self.hoistFunction(allocator, f),
             .variable_declaration => |*v| {
                 const name = try self.symbolName(allocator, self.current_module, v.identifier.value);
                 _ = try self.addGlobal(allocator, name, v.sema_type);
             },
             else => {},
         }
+    }
+
+    fn hoistFunction(
+        self: *Self,
+        allocator: std.mem.Allocator,
+        f: *const typed_ast.TypedFunctionDeclarationStatement,
+    ) !void {
+        var params: std.ArrayList(Params) = .empty;
+
+        for (f.parameters, 0..) |p, i| {
+            try params.append(allocator, .{
+                .name = p.identifier.value,
+                .sema_type = p.param_type,
+                .index = @intCast(i),
+            });
+        }
+
+        _ = try self.module.createFunction(
+            allocator,
+            try self.symbolName(allocator, self.current_module, f.identifier.value),
+            try params.toOwnedSlice(allocator),
+            f.return_type,
+        );
     }
 
     pub fn initIglotBuiltins(self: *Self, allocator: std.mem.Allocator) !void {

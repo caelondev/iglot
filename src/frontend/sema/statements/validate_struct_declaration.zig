@@ -139,6 +139,7 @@ fn containsByValue(t: tt.SemaType, target: *const tt.SemaType.Struct, seen: *std
         .string,
         .void,
         .wideint,
+        .generic_function,
         => return false,
     }
 }

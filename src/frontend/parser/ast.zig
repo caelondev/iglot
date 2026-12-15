@@ -139,6 +139,7 @@ pub const Expression = struct {
         return_expr: ReturnExpression,
         block_expr: BlockExpression,
         prop_expr: PropagateExpression,
+        generic_inst: GenericInstance,
     };
 };
 
@@ -212,7 +213,6 @@ pub const ArrayExpression = struct {
 
 pub const CallExpression = struct {
     callee: *Expression,
-    type_args: []TypeExpression,
     callee_kind: CalleeKind,
     arguments: []*Expression,
 
@@ -280,6 +280,11 @@ pub const BlockExpression = struct {
     label: IdentifierExpression,
     body: ScopedStatement,
     span: tokens.Span,
+};
+
+pub const GenericInstance = struct {
+    callee: *Expression,
+    type_args: []TypeExpression,
 };
 
 // STATEMENTS

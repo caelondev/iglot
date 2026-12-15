@@ -129,7 +129,13 @@ pub fn run(ctx: *Context) !void {
 
     var ir: IglotIR = .init();
 
-    const ir_module = try ir.buildModules(allocator, typed_programs.items, sema.global_order.items, files.items) orelse {
+    const ir_module = try ir.buildModules(
+        allocator,
+        typed_programs.items,
+        sema.global_order.items,
+        sema.instantiated.items,
+        files.items,
+    ) orelse {
         ir.deinit(allocator);
         return;
     };

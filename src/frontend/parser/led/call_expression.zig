@@ -19,7 +19,6 @@ pub fn parseCallExpression(
         .span = .mergeFromSpans(left.span, parser.cur_tok.span),
         .expr = .{
             .call = .{
-                .type_args = &.{},
                 .callee = left_ptr,
                 .callee_kind = .defined,
                 .arguments = args,
@@ -47,7 +46,6 @@ pub fn parseCallBuiltinExpression(
         .span = .mergeFromSpans(left.span, parser.cur_tok.span),
         .expr = .{
             .call = .{
-                .type_args = &.{},
                 .callee = left_ptr,
                 .callee_kind = .builtin,
                 .arguments = args,
@@ -56,7 +54,7 @@ pub fn parseCallBuiltinExpression(
     };
 }
 
-pub fn parseGenericCallExpression(
+pub fn parseGenericInstExpression(
     parser: *IglotParser,
     allocator: std.mem.Allocator,
     left: ast.Expression,
@@ -66,19 +64,9 @@ pub fn parseGenericCallExpression(
 
     const types = try parseTypes(parser, allocator) orelse return null;
 
-    if (!try parser.expectPeek(allocator, .left_parenthesis)) return null;
-    const args = try parseArgs(parser, allocator) orelse return null;
-
     return .{
         .span = .mergeFromSpans(left.span, parser.cur_tok.span),
-        .expr = .{
-            .call = .{
-                .type_args = types,
-                .callee = left_ptr,
-                .callee_kind = .defined,
-                .arguments = args,
-            },
-        },
+        .expr = .{ .generic_inst = .{ .callee = left_ptr, .type_args = types } },
     };
 }
 

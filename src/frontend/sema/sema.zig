@@ -3,13 +3,14 @@
 //! - resolveArraySize maps each variant to its own diagnostic
 
 const std = @import("std");
-const IglotDiagnostic = @import("../../diagnostics/diagnostics.zig").IglotDiagnostic;
 const tt = @import("type_table.zig");
 const ast = @import("../parser/ast.zig");
 const typed_ast = @import("typed_ast.zig");
+const generics = @import("generics.zig");
 const Span = @import("../lexer/tokens.zig").Span;
 const TypeEntry = @import("type_table.zig").TypeEntry;
 const IglotModule = @import("../../driver/module.zig").IglotModule;
+const IglotDiagnostic = @import("../../diagnostics/diagnostics.zig").IglotDiagnostic;
 
 const builtins = @import("../../vm/builtins.zig");
 const lookupBuiltin = @import("../../vm/builtins.zig").lookupBuiltin;
@@ -27,6 +28,7 @@ const validateBreakExpression = @import("expressions/validate_break_expr.zig").v
 const validateContinueExpression = @import("expressions/validate_continue_expr.zig").validateContinueExpression;
 const validateBlockExpression = @import("expressions/validate_block_expr.zig").validateBlockExpression;
 const validatePropExpression = @import("expressions/validate_prop_expr.zig").validatePropExpression;
+const validateGenericInstExpression = @import("expressions/validate_generic_inst_expr.zig").validateGenericInstExpr;
 
 const validateFunctionDeclaration = @import("statements/validate_function_declaration.zig").validateFunctionDeclaration;
 const validateVariableDeclaration = @import("statements/validate_variable_declaration_expr.zig").validateVariableDeclaration;
@@ -90,6 +92,15 @@ pub const BlockExpressionContext = struct {
     yields: bool = false,
 };
 
+pub const ModuleContext = struct {
+    caller: *ModuleScope,
+    target: *ModuleScope,
+    blocks: std.ArrayList(BlockExpressionContext),
+    loops: usize,
+    fn_ctx: ?FunctionContext,
+    hidden: tt.TypeTable.Hidden,
+};
+
 pub const IglotSemanticAnalyzer = struct {
     type_table: tt.TypeTable,
     block_expr_stack: std.ArrayList(BlockExpressionContext),
@@ -102,6 +113,11 @@ pub const IglotSemanticAnalyzer = struct {
     errors: u32,
     modules: std.AutoHashMapUnmanaged(u32, *ModuleScope),
     imports: std.StringHashMapUnmanaged(*ModuleScope),
+
+    instances: std.StringHashMapUnmanaged(generics.Instance) = .empty,
+    instantiated: std.ArrayList(generics.InstancedFunction) = .empty,
+
+    allow_template: bool = false,
 
     const Self = @This();
     pub fn init() Self {
@@ -145,6 +161,45 @@ pub const IglotSemanticAnalyzer = struct {
     fn leave(self: *Self, scope: *ModuleScope) void {
         scope.imports = self.imports;
         scope.type_table = self.type_table;
+    }
+
+    /// run `something` as `target`: its tables, its imports, its diagnostic file,
+    /// none of the caller's locals or per-function state.
+    pub fn swapToModule(self: *Self, allocator: std.mem.Allocator, target: *ModuleScope) !ModuleContext {
+        const caller = self.current_module.?;
+        if (caller != target) {
+            self.leave(caller);
+            self.load(target);
+        }
+        errdefer if (caller != target) {
+            self.leave(target);
+            self.load(caller);
+        };
+
+        const ctx: ModuleContext = .{
+            .caller = caller,
+            .target = target,
+            .blocks = self.block_expr_stack,
+            .loops = self.loop_depth,
+            .fn_ctx = self.current_function_ctx,
+            .hidden = try self.type_table.hideToGlobal(allocator),
+        };
+
+        self.block_expr_stack = .empty;
+        self.loop_depth = 0;
+        self.current_function_ctx = null;
+        return ctx;
+    }
+
+    pub fn returnModule(self: *Self, allocator: std.mem.Allocator, ctx: ModuleContext) void {
+        self.current_function_ctx = ctx.fn_ctx;
+        self.loop_depth = ctx.loops;
+        self.block_expr_stack = ctx.blocks;
+        self.type_table.restoreHidden(allocator, ctx.hidden);
+        if (ctx.caller != ctx.target) {
+            self.leave(ctx.target);
+            self.load(ctx.caller);
+        }
     }
 
     pub fn declareModule(self: *Self, allocator: std.mem.Allocator, mod: IglotModule) !void {
@@ -289,20 +344,8 @@ pub const IglotSemanticAnalyzer = struct {
         }
 
         g.state = .resolving;
-        const caller = self.current_module.?;
-        if (caller != target) {
-            self.leave(caller);
-            self.load(target);
-        }
-        defer if (caller != target) {
-            self.leave(target);
-            self.load(caller);
-        };
-
-        // prevent caller's block stack from leaking into the initializer
-        const blocks = self.block_expr_stack;
-        self.block_expr_stack = .empty;
-        defer self.block_expr_stack = blocks;
+        const ctx = try self.swapToModule(allocator, target);
+        defer self.returnModule(allocator, ctx);
 
         const typed = try allocator.create(typed_ast.TypedStmt);
         typed.* = try self.scanTopLevelStatement(allocator, g.stmt, g.is_public) orelse {
@@ -323,7 +366,6 @@ pub const IglotSemanticAnalyzer = struct {
         }
         return true;
     }
-
     pub fn functionSemType(sema: *Self, allocator: std.mem.Allocator, f: *const ast.FunctionDeclarationStatement) !?tt.SemaType {
         const ret_ptr = try allocator.create(tt.SemaType);
         ret_ptr.* = try tt.SemaType.fromTypeExpression(sema, allocator, f.return_type) orelse return null;
@@ -366,6 +408,38 @@ pub const IglotSemanticAnalyzer = struct {
                     });
 
                     return null;
+                }
+
+                if (f.generics.len > 0) {
+                    for (f.generics, 0..) |g, i| {
+                        if (tt.builtin_type_map.has(g.value)) {
+                            try self.reportError(allocator, .{
+                                .span = g.span,
+                                .severity = .err,
+                                .kind = .{ .GenericShadowsBuiltin = .{ .name = g.value } },
+                            });
+                            return null;
+                        }
+
+                        for (f.generics[0..i]) |prev| {
+                            if (std.mem.eql(u8, prev.value, g.value)) {
+                                try self.reportError(allocator, .{
+                                    .span = g.span,
+                                    .severity = .err,
+                                    .kind = .{ .DuplicateGeneric = .{ .name = g.value } },
+                                });
+                                return null;
+                            }
+                        }
+                    }
+
+                    const function_sem_type: tt.SemaType = .{ .generic_function = .{ .decl = f, .module_id = self.current_module.?.id } };
+                    try self.type_table.declareIdentifier(allocator, f.identifier.value, .{
+                        .span = f.span,
+                        .sem_type = function_sem_type,
+                        .mutability = .function,
+                    });
+                    return;
                 }
 
                 const function_sem_type = try functionSemType(self, allocator, f) orelse return null;
@@ -598,6 +672,26 @@ pub const IglotSemanticAnalyzer = struct {
         span: Span,
         expected_type: ?tt.SemaType,
     ) !?*typed_ast.TypedExpr {
+        const node = try self.validateExpressionInner(allocator, expr, span, expected_type) orelse return null;
+
+        if (node.sem_type == .generic_function and !self.allow_template) {
+            try self.reportError(allocator, .{
+                .span = span,
+                .severity = .err,
+                .kind = .{ .GenericRequiresTypeArgs = .{ .name = node.sem_type.generic_function.decl.identifier.value } },
+            });
+            return null;
+        }
+        return node;
+    }
+
+    pub fn validateExpressionInner(
+        self: *Self,
+        allocator: std.mem.Allocator,
+        expr: *const ast.Expression,
+        span: Span,
+        expected_type: ?tt.SemaType,
+    ) !?*typed_ast.TypedExpr {
         return switch (expr.expr) {
             .float => |f| blk: {
                 const sem_type = self.resolveFloatType(f.value, expected_type);
@@ -754,6 +848,7 @@ pub const IglotSemanticAnalyzer = struct {
 
                 break :blk node;
             },
+            .generic_inst => |*gi| try validateGenericInstExpression(self, allocator, gi, span),
         };
     }
 
@@ -1040,6 +1135,7 @@ pub const IglotSemanticAnalyzer = struct {
             .continue_expr,
             .prop_expr,
             .block_expr,
+            .generic_inst,
             => null,
         };
     }

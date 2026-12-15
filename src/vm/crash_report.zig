@@ -174,22 +174,46 @@ pub fn classify(err: IglotRuntimeError) ErrorClass {
     };
 }
 
-const Demangled = struct { module_id: ?u32, name: []const u8 };
+const Demangled = struct {
+    module_id: ?u32,
+    name: []const u8,
+    /// raw tail of a generic instance, e.g. "int$arr3_int". null for normal fns
+    type_args: ?[]const u8 = null,
+};
 
 const mangle_prefix = "iglot_m";
 
-/// IR functions are mangled to uniquely identify them during compilation.
-/// this extracts the module id and original function name from a mangled
-/// name, e.g. `"iglot_m3__escalate"` becomes `{ 3, "escalate" }`.
-/// anything that doesn't match passes through untouched.
 fn demangle(raw: []const u8) Demangled {
-    const plain: Demangled = .{ .module_id = null, .name = raw };
-    if (!std.mem.startsWith(u8, raw, mangle_prefix)) return plain;
+    var out: Demangled = .{ .module_id = null, .name = raw };
+    if (!std.mem.startsWith(u8, raw, mangle_prefix)) return out;
 
-    const rest = raw[mangle_prefix.len..];
-    const sep = std.mem.indexOf(u8, rest, "__") orelse return plain;
-    const id = std.fmt.parseInt(u32, rest[0..sep], 10) catch return plain;
-    return .{ .module_id = id, .name = rest[sep + 2 ..] };
+    const after = raw[mangle_prefix.len..];
+    const sep = std.mem.indexOf(u8, after, "__") orelse return out;
+    out.module_id = std.fmt.parseInt(u32, after[0..sep], 10) catch return out;
+
+    const rest = after[sep + 2 ..];
+    if (std.mem.indexOfScalar(u8, rest, '$')) |i| {
+        out.name = rest[0..i];
+        out.type_args = rest[i + 1 ..];
+    } else {
+        out.name = rest;
+    }
+    return out;
+}
+
+/// `div` or `div[int, arr3_int]`
+fn writeDemangled(w: *std.Io.Writer, d: Demangled) !void {
+    try w.writeAll(d.name);
+    const ta = d.type_args orelse return;
+    try w.writeAll("[");
+    var it = std.mem.splitScalar(u8, ta, '$');
+    var first = true;
+    while (it.next()) |arg| {
+        if (!first) try w.writeAll(", ");
+        first = false;
+        try w.writeAll(arg);
+    }
+    try w.writeAll("]");
 }
 
 const FuncParts = struct {

@@ -14,11 +14,25 @@ pub fn validateFunctionDeclaration(
 ) anyerror!?typed_ast.TypedFunctionDeclarationStatement {
     // NOTE: the hoist pass already declared this function with its full type,
     // duplicate names are reported there. we just read the type back.
+
+    // templates get checked per instantiation. null here means skip, not error
+    if (f.generics.len > 0) return null;
+
     const declared = sema.type_table.lookupIdentifier(f.identifier.value) orelse return null;
     const fn_type = switch (declared.sem_type) {
         .function => |ft| ft,
         else => return null,
     };
+
+    return try validateFunctionBody(sema, allocator, f, fn_type);
+}
+
+pub fn validateFunctionBody(
+    sema: *IglotSemanticAnalyzer,
+    allocator: std.mem.Allocator,
+    f: *const ast.FunctionDeclarationStatement,
+    fn_type: tt.SemaType.Function,
+) anyerror!?typed_ast.TypedFunctionDeclarationStatement {
     const ret_sem_type: tt.SemaType = fn_type.return_type.*;
 
     const prev_ctx = sema.current_function_ctx;

@@ -125,6 +125,13 @@ pub const IglotDiagnostic = struct {
         PrivateModuleMember: struct { module: []const u8, name: []const u8 },
         ForRangeTakesOneVariable,
         NotIterable: struct { sem_type: SemaType },
+        DuplicateGeneric: struct { name: []const u8 },
+        GenericShadowsBuiltin: struct { name: []const u8 },
+        GenericRequiresTypeArgs: struct { name: []const u8 },
+        GenericArgCountMismatch: struct { name: []const u8, expected: usize, found: usize },
+        EmptyGenericParameters,
+        EmptyTypeArguments,
+        NotAGenericFunction,
 
         pub fn toMessage(self: Kind, writer: *std.Io.Writer) !void {
             switch (self) {
@@ -231,6 +238,16 @@ pub const IglotDiagnostic = struct {
                 .PrivateModuleMember => |p| try writer.print("\"{s}\" is a private member of module \"{s}\"", .{ p.name, p.module }),
                 .ForRangeTakesOneVariable => try writer.writeAll("a range loop takes a single loop variable"),
                 .NotIterable => |n| try writer.print("cannot iterate over value of type \"{f}\"", .{n.sem_type}),
+                .DuplicateGeneric => |d| try writer.print("duplicate generic parameter \"{s}\"", .{d.name}),
+                .GenericShadowsBuiltin => |n| try writer.print("generic declaration shadows builtin type \"{s}\"", .{n.name}),
+                .GenericRequiresTypeArgs => |d| try writer.print("generic function \"{s}\" requires type arguments", .{d.name}),
+                .GenericArgCountMismatch => |d| try writer.print(
+                    "generic function \"{s}\" expects {d} type argument(s), found {d}",
+                    .{ d.name, d.expected, d.found },
+                ),
+                .EmptyGenericParameters => try writer.writeAll("expected at least one generic parameter, found empty brackets"),
+                .EmptyTypeArguments => try writer.writeAll("expected at least one type argument, found empty brackets"),
+                .NotAGenericFunction => try writer.writeAll("this is not a generic function, it takes no type arguments"),
             }
         }
     };

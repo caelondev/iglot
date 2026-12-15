@@ -91,8 +91,6 @@ pub fn validateForStatement(
     }
 
     if (f.index) |i| {
-        // we won't filter out range iterables here
-        // so the body won't send a cascading error
         try sema.type_table.declareIdentifier(allocator, i.value, .{
             .sem_type = .int,
             .mutability = .constant,
@@ -154,6 +152,7 @@ fn getIterableInfo(t: tt.SemaType) ?IterableInfo {
         .string,
         .void,
         .wideint,
+        .generic_function,
         => null,
     };
 }
