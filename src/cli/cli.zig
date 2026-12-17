@@ -63,6 +63,7 @@ pub const commands = [_]Command{
         .flags = &.{
             .{ .long = "dump-ir", .help = "print the generated intermediate representation before running" },
             .{ .long = "dump-bytecode", .help = "print the generated Iglot bytecode before running" },
+            .{ .long = "show-gc-cycle", .help = "displays how many garbage collector cycles ran during execution" },
         },
         .handler = &@import("run_command.zig").run,
     },

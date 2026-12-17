@@ -164,6 +164,10 @@ pub fn run(ctx: *Context) !void {
     defer iglot_vm.deinit(allocator);
 
     _ = try iglot_vm.run(allocator, module.entry, writer, &dye);
+
+    if (ctx.parsed.has("show-gc-cycle")) {
+        try writer.print("kitsune cycled {d} times", .{iglot_vm.kitsune.cycles});
+    }
 }
 
 fn renderSemaDiagnostics(

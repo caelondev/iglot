@@ -170,6 +170,7 @@ pub fn classify(err: IglotRuntimeError) ErrorClass {
 
         error.NoCallFrame,
         error.UnimplementedOpcode,
+        error.DanglingRef,
         => .bug,
     };
 }
@@ -278,5 +279,6 @@ fn describeError(err: IglotRuntimeError) []const u8 {
 
         error.NoCallFrame => "the vm tried to run with an empty call stack",
         error.UnimplementedOpcode => "the vm hit an opcode it has no handler for",
+        error.DanglingRef => "the garbage collector found a reference to a freed object",
     };
 }

@@ -7,6 +7,8 @@ const crash = @import("crash_report.zig");
 const Module = @import("../bytecode/module.zig").Module;
 const IglotValue = @import("values.zig").IglotValue;
 const ObjectHeap = @import("object_heap.zig").ObjectHeap;
+const Kitsune = @import("kitsune.zig").Kitsune;
+const KitsuneError = @import("kitsune.zig").KitsuneError;
 
 pub const IglotRuntimeError = error{
     NoCallFrame,
@@ -17,7 +19,7 @@ pub const IglotRuntimeError = error{
     InvalidEntryReturnType,
     IndexOutOfBounds,
     NullUnwrap,
-} || builtins.BuiltinIglotFunctionError;
+} || builtins.BuiltinIglotFunctionError || KitsuneError;
 
 pub const CallFrame = struct {
     id: u32,
@@ -34,6 +36,7 @@ pub const IglotVM = struct {
     regs: std.ArrayList(IglotValue),
     frames: std.ArrayList(CallFrame),
     object_heap: ObjectHeap,
+    kitsune: Kitsune,
     ctx: builtins.Context,
     payload: crash.Payload,
 
@@ -46,6 +49,7 @@ pub const IglotVM = struct {
             .regs = .empty,
             .frames = .empty,
             .object_heap = .init(ctx.gpa),
+            .kitsune = .init(ctx.gpa),
             .ctx = ctx,
             .payload = .none,
         };
@@ -56,6 +60,7 @@ pub const IglotVM = struct {
         self.regs.deinit(allocator);
         self.frames.deinit(allocator);
         self.object_heap.deinit();
+        self.kitsune.deinit();
     }
 
     pub fn run(
@@ -73,8 +78,9 @@ pub const IglotVM = struct {
     }
 
     pub fn runInner(self: *Self, allocator: std.mem.Allocator, entry: ?u32) !IglotValue {
+        self.kitsune.bind(self);
         try self.validateModule(entry);
-        try self.globals.appendNTimes(allocator, undefined, self.module.global_count);
+        try self.globals.appendNTimes(allocator, singleton.IGLOT__NULL, self.module.global_count);
         if (self.module.init_fn) |f| _ = try self.execute(allocator, f);
         return self.execute(allocator, entry.?);
     }
@@ -88,7 +94,13 @@ pub const IglotVM = struct {
     fn pushFrame(self: *Self, allocator: std.mem.Allocator, func_id: u32, base: u32, ret_reg: u16) !void {
         const func = &self.module.functions.items[func_id];
         const end = base + func.reg_count;
-        if (end > self.regs.items.len) try self.regs.resize(allocator, end);
+        const old_len = self.regs.items.len;
+
+        if (end > old_len) {
+            try self.regs.resize(allocator, end);
+            @memset(self.regs.items[old_len..end], singleton.IGLOT__NULL);
+        }
+
         try self.frames.append(allocator, .{
             .id = func_id,
             .code = func.code.items,
@@ -124,6 +136,7 @@ pub const IglotVM = struct {
                     const val = pool.strings.items[ins.imm()];
                     const ref = try self.object_heap.createString(val);
                     regs[ins.a] = .{ .heap_ref = ref };
+                    try self.kitsune.poll();
                 },
 
                 .ig_const_bool => regs[ins.a] = boolValue(ins.imm() == 1),
@@ -236,11 +249,17 @@ pub const IglotVM = struct {
                 .ig_load_builtin_fn => regs[ins.a] = .{ .builtin_ref = ins.imm() },
                 .ig_array_pack => {
                     const elems = regs[ins.b..][0..ins.c];
-                    regs[ins.a] = .{ .heap_ref = try self.object_heap.createArray(elems) };
+                    const ref = try self.object_heap.createArray(elems);
+                    regs[ins.a] = .{ .heap_ref = ref };
+                    self.kitsune.barrierBack(ref);
+                    try self.kitsune.poll();
                 },
                 .ig_dyn_array_pack => {
                     const elems = regs[ins.b..][0..ins.c];
-                    regs[ins.a] = .{ .heap_ref = try self.object_heap.createDynamicArray(elems) };
+                    const ref = try self.object_heap.createDynamicArray(elems);
+                    regs[ins.a] = .{ .heap_ref = ref };
+                    self.kitsune.barrierBack(ref);
+                    try self.kitsune.poll();
                 },
                 .ig_struct_pack => {
                     const extra = frame.code[frame.pc];
@@ -248,7 +267,10 @@ pub const IglotVM = struct {
 
                     const desc = &self.module.struct_descs.items[extra.imm()];
                     const fields = regs[ins.b..][0..desc.field_names.len];
-                    regs[ins.a] = .{ .heap_ref = try self.object_heap.createStructInit(desc, fields) };
+                    const ref = try self.object_heap.createStructInit(desc, fields);
+                    regs[ins.a] = .{ .heap_ref = ref };
+                    self.kitsune.barrierBack(ref);
+                    try self.kitsune.poll();
                 },
                 .ig_array_get => {
                     const idx = switch (regs[ins.c]) {
@@ -274,6 +296,7 @@ pub const IglotVM = struct {
                     if (idx < 0 or idx >= arr.len) return error.IndexOutOfBounds;
 
                     arr.elements[@intCast(idx)] = regs[ins.c];
+                    self.kitsune.barrierBack(regs[ins.a].heap_ref);
                 },
                 .ig_dyn_array_get => {
                     const idx = switch (regs[ins.c]) {
@@ -299,6 +322,7 @@ pub const IglotVM = struct {
                     if (idx < 0 or idx >= arr.len) return self.indexOob(idx, arr.len);
 
                     arr.elements[@intCast(idx)] = regs[ins.c];
+                    self.kitsune.barrierBack(regs[ins.a].heap_ref);
                 },
 
                 .ig_struct_get => {
@@ -318,6 +342,7 @@ pub const IglotVM = struct {
 
                     const obj = self.object_heap.resolveRef(obj_ref).struct_init;
                     obj.fields[extra.imm()] = rhs_reg;
+                    self.kitsune.barrierBack(regs[ins.a].heap_ref);
                 },
 
                 .ig_call => {
@@ -328,6 +353,7 @@ pub const IglotVM = struct {
 
                     frame = try self.getCurrentFrame();
                     regs = self.regs.items[frame.base..];
+                    try self.kitsune.poll();
                 },
 
                 .ig_call_builtin => {
@@ -336,6 +362,7 @@ pub const IglotVM = struct {
                     const args = regs[ins.a + 1 ..][0..callback.params.len];
                     const ret_val = try callback.func(self, &self.ctx, args);
                     if (ins.c != bc.no_reg) regs[ins.c] = ret_val;
+                    try self.kitsune.poll();
                 },
 
                 .ig_ret, .ig_ret_void => {
