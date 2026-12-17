@@ -1,5 +1,10 @@
 module main;
 
 fn main() void: {
-  x :: [1]fn () void = {};
+  arr :: [dyn]wideint = { 10 };
+  for i in 0..100000: {
+    arr = {};
+  }
+
+  println#({ arr });
 }

@@ -12,8 +12,8 @@ const TypeEntry = @import("type_table.zig").TypeEntry;
 const IglotModule = @import("../../driver/module.zig").IglotModule;
 const IglotDiagnostic = @import("../../diagnostics/diagnostics.zig").IglotDiagnostic;
 
-const builtins = @import("../../vm/builtins.zig");
-const lookupBuiltin = @import("../../vm/builtins.zig").lookupBuiltin;
+const builtins = @import("../../runtime/builtins.zig");
+const lookupBuiltin = @import("../../runtime/builtins.zig").lookupBuiltin;
 const checkArrayLen = @import("expressions/validate_array_expr.zig").checkArrayLen;
 
 const validateBinaryExpr = @import("expressions/validate_binary_expr.zig").validateBinaryExpr;

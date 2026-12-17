@@ -2,7 +2,7 @@ const std = @import("std");
 const bc = @import("bytecode.zig");
 const Module = @import("module.zig").Module;
 const Function = @import("module.zig").Function;
-const builtins = @import("../vm/builtins.zig");
+const builtins = @import("../runtime/builtins.zig");
 
 pub fn dumpBytecode(writer: *std.Io.Writer, m: *const Module) !void {
     try printConstants(writer, m);

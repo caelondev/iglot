@@ -28,9 +28,9 @@ const IglotModuleDriver = @import("../driver/driver.zig").IglotModuleDriver;
 const IglotSemanticAnalyzer = @import("../frontend/sema/sema.zig").IglotSemanticAnalyzer;
 const IglotIR = @import("../middle_end/ir/ir.zig").IglotIR;
 const IglotCodegen = @import("../bytecode/codegen.zig").IglotCodegen;
-const IglotVM = @import("../vm/vm.zig").IglotVM;
+const IglotVM = @import("../runtime/vm.zig").IglotVM;
 
-const VMContext = @import("../vm/builtins.zig").Context;
+const VMContext = @import("../runtime/builtins.zig").Context;
 
 const dumpAny = @import("../debug/dump_any.zig").dumpAny;
 const dumpBytecode = @import("../bytecode/disasm.zig").dumpBytecode;

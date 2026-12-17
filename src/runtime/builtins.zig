@@ -123,28 +123,28 @@ fn println(vm: *IglotVM, ctx: *Context, args: []const IglotValue) BuiltinIglotFu
 
 fn parse_to_int(vm: *IglotVM, ctx: *Context, args: []const IglotValue) BuiltinIglotFunctionError!IglotValue {
     _ = ctx;
-    const str_obj = vm.object_heap.objects.items[args[0].heap_ref].string;
+    const str_obj = vm.object_heap.resolveRef(args[0].heap_ref).string;
     const v = std.fmt.parseInt(i64, str_obj.bytes, 10) catch return singleton.IGLOT__NULL;
     return .{ .int = v };
 }
 
 fn parse_to_wideint(vm: *IglotVM, ctx: *Context, args: []const IglotValue) BuiltinIglotFunctionError!IglotValue {
     _ = ctx;
-    const str_obj = vm.object_heap.objects.items[args[0].heap_ref].string;
+    const str_obj = vm.object_heap.resolveRef(args[0].heap_ref).string;
     const v = std.fmt.parseInt(i128, str_obj.bytes, 10) catch return singleton.IGLOT__NULL;
     return .{ .wideint = v };
 }
 
 fn parse_to_float(vm: *IglotVM, ctx: *Context, args: []const IglotValue) BuiltinIglotFunctionError!IglotValue {
     _ = ctx;
-    const str_obj = vm.object_heap.objects.items[args[0].heap_ref].string;
+    const str_obj = vm.object_heap.resolveRef(args[0].heap_ref).string;
     const v = std.fmt.parseFloat(f32, str_obj.bytes) catch return singleton.IGLOT__NULL;
     return .{ .float = v };
 }
 
 fn parse_to_double(vm: *IglotVM, ctx: *Context, args: []const IglotValue) BuiltinIglotFunctionError!IglotValue {
     _ = ctx;
-    const str_obj = vm.object_heap.objects.items[args[0].heap_ref].string;
+    const str_obj = vm.object_heap.resolveRef(args[0].heap_ref).string;
     const v = std.fmt.parseFloat(f64, str_obj.bytes) catch return singleton.IGLOT__NULL;
     return .{ .double = v };
 }

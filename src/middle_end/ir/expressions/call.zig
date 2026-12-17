@@ -2,10 +2,10 @@ const std = @import("std");
 const ast = @import("../../../frontend/parser/ast.zig");
 const typed_ast = @import("../../../frontend/sema/typed_ast.zig");
 const inst = @import("../instruction.zig");
-const builtins = @import("../../../vm/builtins.zig");
+const builtins = @import("../../../runtime/builtins.zig");
 const IglotIR = @import("../ir.zig").IglotIR;
 const SemaType = @import("../../../frontend/sema/type_table.zig").SemaType;
-const lookupBuiltin = @import("../../../vm/builtins.zig").lookupBuiltin;
+const lookupBuiltin = @import("../../../runtime/builtins.zig").lookupBuiltin;
 
 pub const IdentKind = enum {
     local,

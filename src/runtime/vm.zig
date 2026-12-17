@@ -307,7 +307,7 @@ pub const IglotVM = struct {
                     const extra = frame.code[frame.pc];
                     frame.pc += 1;
 
-                    const obj = self.object_heap.objects.items[obj_ref];
+                    const obj = self.object_heap.resolveRef(obj_ref);
                     regs[dest_reg] = obj.struct_init.fields[extra.imm()];
                 },
                 .ig_struct_set => {

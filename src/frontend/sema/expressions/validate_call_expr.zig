@@ -5,7 +5,7 @@ const ast = @import("../../parser/ast.zig");
 const typed_ast = @import("../typed_ast.zig");
 const Span = @import("../../lexer/tokens.zig").Span;
 const IglotSemanticAnalyzer = @import("../sema.zig").IglotSemanticAnalyzer;
-const builtins = @import("../../../vm/builtins.zig");
+const builtins = @import("../../../runtime/builtins.zig");
 
 const ResolvedCallee = struct {
     callee: *typed_ast.TypedExpr,
