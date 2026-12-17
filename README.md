@@ -29,7 +29,7 @@ You need [Zig](https://ziglang.org/) 0.17.0 or newer.
 git clone https://codeberg.org/caelondev/iglot.git
 cd iglot
 zig build -Doptimize=ReleaseFast
-./zig-cache/bin/iglot run yourfile.iglot
+./zig-out/bin/iglot run yourfile.iglot
 ```
 
 ## What it looks like
