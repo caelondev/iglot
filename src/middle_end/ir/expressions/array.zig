@@ -3,6 +3,7 @@ const typed_ast = @import("../../../frontend/sema/typed_ast.zig");
 const SemaType = @import("../../../frontend/sema/type_table.zig").SemaType;
 const inst = @import("../instruction.zig");
 const IglotIR = @import("../ir.zig").IglotIR;
+const canZeroInitType = @import("../../../frontend/sema/expressions/validate_array_expr.zig").canZeroInitType;
 
 pub fn buildArrayExpr(ir: *IglotIR, allocator: std.mem.Allocator, a: *const typed_ast.TypedArrayExpr) !?inst.VReg {
     const arr = a.sema_type.array;
@@ -50,9 +51,9 @@ pub fn buildFixed(ir: *IglotIR, allocator: std.mem.Allocator, a: *const typed_as
 
     // fewer elements than the size means zero init, fill the rest
     if (a.elements.len < arr_size) {
-        const elem_ty = arr.element_type.*;
+        const elem_ty = arr.element_type;
 
-        if (elem_ty == .array) {
+        if (elem_ty.* == .array) {
             // nested arrays need a fresh zero array per slot, otherwise
             // every slot would alias the same one
             for (a.elements.len..arr_size) |i| {
@@ -77,10 +78,11 @@ pub fn buildFixed(ir: *IglotIR, allocator: std.mem.Allocator, a: *const typed_as
 }
 
 /// emits the zero value for a type and returns its vreg. nested arrays recurse.
-fn emitZero(ir: *IglotIR, allocator: std.mem.Allocator, ty: SemaType) anyerror!inst.VReg {
+fn emitZero(ir: *IglotIR, allocator: std.mem.Allocator, ty: *SemaType) anyerror!inst.VReg {
+    std.debug.assert(canZeroInitType(ty));
     const dest = ir.current_fn.newVReg();
 
-    switch (ty) {
+    switch (ty.*) {
         .int => try emitConst(ir, allocator, .const_int, ty, dest, .{ .int = 0 }),
         .wideint => try emitConst(ir, allocator, .const_wideint, ty, dest, .{ .wideint = 0 }),
         .float => try emitConst(ir, allocator, .const_float, ty, dest, .{ .float = 0.0 }),
@@ -88,34 +90,22 @@ fn emitZero(ir: *IglotIR, allocator: std.mem.Allocator, ty: SemaType) anyerror!i
         .bool => try emitConst(ir, allocator, .const_bool, ty, dest, .{ .bool = false }),
         .string => try emitConst(ir, allocator, .const_string, ty, dest, .{ .string = "" }),
         .nullable => try emitConst(ir, allocator, .const_null, ty, dest, .null),
-        .noreturn => unreachable,
 
         .array => |inner| {
             const n: usize = @intCast(inner.size.known);
             const elems = try allocator.alloc(inst.VReg, n);
             for (elems) |*slot| {
-                slot.* = try emitZero(ir, allocator, inner.element_type.*);
+                slot.* = try emitZero(ir, allocator, inner.element_type);
             }
             try ir.emit(allocator, .{
                 .op = .array_pack,
-                .sema_type = ty,
+                .sema_type = ty.*,
                 .result = dest,
                 .operands = elems,
                 .data = .{ .size = n },
             });
         },
-
-        .any,
-        .char,
-        .constant,
-        .err,
-        .function,
-        .number,
-        .void,
-        .null, // the literal's own type, never an element type
-        .@"struct",
-        .generic_function,
-        => unreachable, // sema should reject types with no zero value
+        else => unreachable,
     }
 
     return dest;
@@ -125,13 +115,13 @@ fn emitConst(
     ir: *IglotIR,
     allocator: std.mem.Allocator,
     op: inst.Opcode,
-    ty: SemaType,
+    ty: *SemaType,
     dest: inst.VReg,
     value: inst.ConstantValue,
 ) !void {
     try ir.emit(allocator, .{
         .op = op,
-        .sema_type = ty,
+        .sema_type = ty.*,
         .result = dest,
         .operands = &.{},
         .data = .{ .constant = value },

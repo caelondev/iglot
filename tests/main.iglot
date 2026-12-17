@@ -1,15 +1,5 @@
 module main;
 
-fn add[T](a :: T, b :: T) T: {
-  return a + b;
-}
-
-fn apply[T](f :: fn (T, T) T, a :: T, b :: T) T: {
-  return f(a, b);
-}
-
 fn main() void: {
-  f ::= add[int];
-  println#({ f(1, 2) });
-  println#({ apply[int](add[int], 3, 4) });
+  x :: [1]fn () void = {};
 }

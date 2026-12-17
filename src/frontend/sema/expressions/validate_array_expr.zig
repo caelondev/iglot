@@ -48,6 +48,13 @@ pub fn validateArrayExpr(
                 });
                 return null;
             }
+            if (n > a.elements.len and !canZeroInitType(elem_type)) {
+                try sema.reportError(allocator, .{
+                    .span = span,
+                    .kind = .{ .InvalidZeroInitType = .{ .kind = elem_type.* } },
+                });
+                return null;
+            }
             break :blk .{ .known = n };
         },
     };
@@ -60,6 +67,33 @@ pub fn validateArrayExpr(
     } };
 
     return try makeNode(allocator, span, result_type, elems);
+}
+
+pub fn canZeroInitType(kind: *tt.SemaType) bool {
+    return switch (kind.*) {
+        .array,
+        .bool,
+        .double,
+        .float,
+        .int,
+        .nullable,
+        .string,
+        .wideint,
+        => true,
+
+        .any,
+        .char,
+        .constant,
+        .err,
+        .function,
+        .number,
+        .void,
+        .null,
+        .@"struct",
+        .generic_function,
+        .noreturn,
+        => false,
+    };
 }
 
 fn checkAgainstArray(

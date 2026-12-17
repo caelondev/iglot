@@ -132,6 +132,7 @@ pub const IglotDiagnostic = struct {
         EmptyGenericParameters,
         EmptyTypeArguments,
         NotAGenericFunction,
+        InvalidZeroInitType: struct { kind: SemaType },
 
         pub fn toMessage(self: Kind, writer: *std.Io.Writer) !void {
             switch (self) {
@@ -248,6 +249,7 @@ pub const IglotDiagnostic = struct {
                 .EmptyGenericParameters => try writer.writeAll("expected at least one generic parameter, found empty brackets"),
                 .EmptyTypeArguments => try writer.writeAll("expected at least one type argument, found empty brackets"),
                 .NotAGenericFunction => try writer.writeAll("this is not a generic function, it takes no type arguments"),
+                .InvalidZeroInitType => |t| try writer.print("cannot zero-initialize array elements of type \"{f}\"", .{t.kind}),
             }
         }
     };

@@ -49,6 +49,8 @@ const Span = @import("../../lexer/tokens.zig").Span;
 const IglotDiagnostic = @import("../../../diagnostics/diagnostics.zig").IglotDiagnostic;
 const IglotSemanticAnalyzer = @import("../sema.zig").IglotSemanticAnalyzer;
 
+const canZeroInitType = @import("validate_array_expr.zig").canZeroInitType;
+
 const max_array_len: usize = std.math.maxInt(u32);
 const no_elements: []*ast.Expression = &.{};
 const no_fields: []ast.BareBraceExpression.FieldInit = &.{};
@@ -222,15 +224,25 @@ fn checkAgainstArray(
     arr: tt.SemaType.Array,
 ) anyerror!?*typed_ast.TypedExpr {
     switch (arr.size) {
-        .known => |n| if (n < elements.len) {
-            try sema.reportError(allocator, .{
-                .span = span,
-                .kind = .{ .ArraySizeMismatch = .{
-                    .expected = n,
-                    .found = elements.len,
-                } },
-            });
-            return null;
+        .known => |n| {
+            if (n < elements.len) {
+                try sema.reportError(allocator, .{
+                    .span = span,
+                    .kind = .{ .ArraySizeMismatch = .{
+                        .expected = n,
+                        .found = elements.len,
+                    } },
+                });
+                return null;
+            }
+            // the tail gets zero filled, so the *element* type has to support it
+            if (n > elements.len and !canZeroInitType(arr.element_type)) {
+                try sema.reportError(allocator, .{
+                    .span = span,
+                    .kind = .{ .InvalidZeroInitType = .{ .kind = arr.element_type.* } },
+                });
+                return null;
+            }
         },
         .dynamic, .unbounded => {},
         .infer => unreachable,
@@ -239,8 +251,6 @@ fn checkAgainstArray(
 
     const elems = try validateElements(sema, allocator, elements, arr.element_type) orelse return null;
 
-    // unbounded is a param-side constraint only. the literal itself always
-    // has a concrete size, which is what the IR needs
     const result_type: tt.SemaType = if (arr.size == .unbounded)
         .{ .array = .{
             .size = .{ .known = elements.len },
