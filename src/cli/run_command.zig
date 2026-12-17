@@ -40,7 +40,7 @@ const printModule = @import("../middle_end/ir/printer.zig").printModule;
 
 /// Compiles and interprets an Iglot program.
 pub fn run(ctx: *Context) !void {
-    const allocator = ctx.arena.*.allocator();
+    const allocator = ctx.arena.allocator();
 
     var dye = InkDye.initRuntime(.{
         .environ_map = ctx.environ_map,
@@ -51,12 +51,13 @@ pub fn run(ctx: *Context) !void {
     var stderr = std.Io.File.stderr().writer(ctx.io, &.{});
     const ewriter = &stderr.interface;
 
-    const path = ctx.argsIter.next() orelse {
+    if (ctx.parsed.positionals.len != 1) {
         try ewriter.print("{s}: usage: iglot run <filepath>\n", .{
             try dye.red().bold().fmt("error", .{}),
         });
-        return;
-    };
+        return error.CommandFailed;
+    }
+    const path = ctx.parsed.positionals[0];
 
     if (!try pathExists(ctx.io, path)) {
         try ewriter.print("{s}: path does not exist\n", .{
@@ -141,13 +142,13 @@ pub fn run(ctx: *Context) !void {
     };
     ir.deinit(allocator);
 
-    // try printModule(writer, ir_module.*);
+    if (ctx.parsed.has("dump-ir")) try printModule(writer, ir_module.*);
 
     // Codegen
     var codegen: IglotCodegen = .init();
     const module = try codegen.generate(allocator, ir_module);
 
-    // try dumpBytecode(writer, module);
+    if (ctx.parsed.has("dump-bytecode")) try dumpBytecode(writer, module);
 
     // stdin. buffer is just the read chunk size, prompt() streams
     // into a growing allocator so line length isn't capped by it
