@@ -407,7 +407,7 @@
         },
         {
           "name": "punctuation.iglot",
-          "match": "[+\\-*/<>]"
+          "match": "[+\\-*%/<>]"
         }
       ]
     },

@@ -33,6 +33,7 @@ const BINARY_OPS = [
   ["-", PREC.additive],
   ["*", PREC.multiplicative],
   ["/", PREC.multiplicative],
+  ["%", PREC.multiplicative],
   ["and", PREC.or],
   ["or", PREC.and],
 ];
