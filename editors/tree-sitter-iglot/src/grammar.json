@@ -890,8 +890,17 @@
           "name": "_expression"
         },
         {
-          "type": "STRING",
-          "value": ".."
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "STRING",
+              "value": ".."
+            },
+            {
+              "type": "STRING",
+              "value": "..="
+            }
+          ]
         },
         {
           "type": "SYMBOL",
@@ -1027,10 +1036,6 @@
           "type": "CHOICE",
           "members": [
             {
-              "type": "SYMBOL",
-              "name": "_statement"
-            },
-            {
               "type": "SEQ",
               "members": [
                 {
@@ -1039,9 +1044,13 @@
                 },
                 {
                   "type": "SYMBOL",
-                  "name": "block"
+                  "name": "_statement"
                 }
               ]
+            },
+            {
+              "type": "SYMBOL",
+              "name": "block"
             }
           ]
         }

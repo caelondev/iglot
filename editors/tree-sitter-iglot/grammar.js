@@ -165,7 +165,7 @@ export default grammar({
       "in", choice($.range, $._expression),
       choice($.block, seq(":", $._statement)),
     ),
-    range: $ => seq($._expression, "..", $._expression),
+    range: $ => seq($._expression, choice("..", "..="), $._expression),
 
     expression_stmt: $ => seq(
       field("expression", $._expression),
@@ -188,14 +188,8 @@ export default grammar({
       optional($.else_branch),
     )),
 
-    else_branch: $ => seq(
-      "else",
-      choice(
-        $._statement,
-        seq(":", $.block),
-      ),
-    ),
-
+    else_branch: $ =>
+      seq("else", choice(seq(":", $._statement), $.block)),
     loop: $ => seq("loop", $.block),
 
     switch_stmt: $ => seq("switch", $._expression, $.switch_body),
