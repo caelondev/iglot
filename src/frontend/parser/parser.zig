@@ -122,6 +122,10 @@ pub const led_exprs = [_]LeftDenotedExpr{
         .callback = @import("led/binary_expression.zig").parseBinaryExpression,
     },
     .{
+        .token_kind = .modulo,
+        .callback = @import("led/binary_expression.zig").parseBinaryExpression,
+    },
+    .{
         .token_kind = .assign,
         .callback = @import("led/assignment_expression.zig").parseAssignmentExpression,
     },

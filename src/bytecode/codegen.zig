@@ -108,6 +108,7 @@ pub const IglotCodegen = struct {
             .mul,
             .div,
             .sub,
+            .mod,
             .cmp_eq,
             .cmp_ne,
             .cmp_le,

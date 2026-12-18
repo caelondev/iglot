@@ -1,12 +1,5 @@
 module main;
 
 fn main() void: {
-  arr :: [dyn]wideint = { 10 };
-  for i in 0..1000000: {
-    arr = {};
-  }
-
-  -- uhhh its in a function so dead code
-  -- elimination pass wonr optimize arr away
-  type_of#(arr);
+  println#({ 100 % 2 });
 }

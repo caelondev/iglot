@@ -195,6 +195,7 @@ fn tokenToOpcode(kind: TokenKind) inst.Opcode {
         .minus => .sub,
         .asterisk => .mul,
         .slash => .div,
+        .modulo => .mod,
 
         .less => .cmp_lt,
         .less_equal_to => .cmp_le,

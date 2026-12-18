@@ -150,21 +150,25 @@ pub const IglotVM = struct {
                 .ig_sub_i => regs[ins.a] = .{ .int = regs[ins.b].int -% regs[ins.c].int },
                 .ig_mul_i => regs[ins.a] = .{ .int = regs[ins.b].int *% regs[ins.c].int },
                 .ig_div_i => regs[ins.a] = .{ .int = try divInt(i64, regs[ins.b].int, regs[ins.c].int) },
+                .ig_mod_i => regs[ins.a] = .{ .int = @mod(regs[ins.b].int, regs[ins.c].int) },
 
                 .ig_add_w => regs[ins.a] = .{ .wideint = regs[ins.b].wideint +% regs[ins.c].wideint },
                 .ig_sub_w => regs[ins.a] = .{ .wideint = regs[ins.b].wideint -% regs[ins.c].wideint },
                 .ig_mul_w => regs[ins.a] = .{ .wideint = regs[ins.b].wideint *% regs[ins.c].wideint },
                 .ig_div_w => regs[ins.a] = .{ .wideint = try divInt(i128, regs[ins.b].wideint, regs[ins.c].wideint) },
+                .ig_mod_w => regs[ins.a] = .{ .wideint = @mod(regs[ins.b].wideint, regs[ins.c].wideint) },
 
                 .ig_add_f => regs[ins.a] = .{ .float = regs[ins.b].float + regs[ins.c].float },
                 .ig_sub_f => regs[ins.a] = .{ .float = regs[ins.b].float - regs[ins.c].float },
                 .ig_mul_f => regs[ins.a] = .{ .float = regs[ins.b].float * regs[ins.c].float },
                 .ig_div_f => regs[ins.a] = .{ .float = regs[ins.b].float / regs[ins.c].float },
+                .ig_mod_f => regs[ins.a] = .{ .float = @mod(regs[ins.b].float, regs[ins.c].float) },
 
                 .ig_add_d => regs[ins.a] = .{ .double = regs[ins.b].double + regs[ins.c].double },
                 .ig_sub_d => regs[ins.a] = .{ .double = regs[ins.b].double - regs[ins.c].double },
                 .ig_mul_d => regs[ins.a] = .{ .double = regs[ins.b].double * regs[ins.c].double },
                 .ig_div_d => regs[ins.a] = .{ .double = regs[ins.b].double / regs[ins.c].double },
+                .ig_mod_d => regs[ins.a] = .{ .double = @mod(regs[ins.b].double, regs[ins.c].double) },
 
                 .ig_lt_i => regs[ins.a] = cmp(.int, .lt, regs[ins.b], regs[ins.c]),
                 .ig_le_i => regs[ins.a] = cmp(.int, .lte, regs[ins.b], regs[ins.c]),

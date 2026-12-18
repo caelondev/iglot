@@ -38,6 +38,7 @@ pub fn irToCgOpcode(inst: i.Instruction) bc.IglotOpcode {
         .sub => dispatchOpcode(inst.sema_type.?, .ig_sub_i, .ig_sub_w, .ig_sub_f, .ig_sub_d, null),
         .mul => dispatchOpcode(inst.sema_type.?, .ig_mul_i, .ig_mul_w, .ig_mul_f, .ig_mul_d, null),
         .div => dispatchOpcode(inst.sema_type.?, .ig_div_i, .ig_div_w, .ig_div_f, .ig_div_d, null),
+        .mod => dispatchOpcode(inst.sema_type.?, .ig_mod_i, .ig_mod_w, .ig_mod_f, .ig_mod_d, null),
 
         .cmp_eq => dispatchOpcode(inst.sema_type.?, .ig_eq_i, .ig_eq_w, .ig_eq_f, .ig_eq_d, .ig_eq_str),
         .cmp_ne => dispatchOpcode(inst.sema_type.?, .ig_ne_i, .ig_ne_w, .ig_ne_f, .ig_ne_d, .ig_ne_str),

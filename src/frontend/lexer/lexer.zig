@@ -252,6 +252,10 @@ pub const IglotLexer = struct {
                         self.advance();
                         return self.newToken(.question, self.source[start..self.cursor]);
                     },
+                    '%' => {
+                        self.advance();
+                        return self.newToken(.modulo, self.source[start..self.cursor]);
+                    },
                     '|' => {
                         self.advance();
                         return self.newToken(.pipe, self.source[start..self.cursor]);

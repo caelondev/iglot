@@ -77,12 +77,14 @@ pub const Precedence = enum(u8) {
 
             .asterisk,
             .slash,
+            .modulo,
             => .multiplicative,
 
             .left_parenthesis,
             .hashtag,
             .left_bracket,
             => .call,
+
             .dot_bracket => .index,
             .dot => .member,
 

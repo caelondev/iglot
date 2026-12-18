@@ -44,6 +44,7 @@ pub const TokenKind = enum {
     minus,
     asterisk,
     slash,
+    modulo,
     assign,
 
     bang,

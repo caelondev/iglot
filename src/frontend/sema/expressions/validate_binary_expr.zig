@@ -57,6 +57,7 @@ pub fn validateBinaryExpr(
         .minus,
         .asterisk,
         .slash,
+        .modulo,
         => blk: {
             if (!left.sem_type.is_numerical()) {
                 try sema.reportError(allocator, .{

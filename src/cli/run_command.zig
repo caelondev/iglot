@@ -166,7 +166,8 @@ pub fn run(ctx: *Context) !void {
     _ = try iglot_vm.run(allocator, module.entry, writer, &dye);
 
     if (ctx.parsed.has("show-gc-cycle")) {
-        try writer.print("kitsune cycled {d} times", .{iglot_vm.kitsune.cycles});
+        try writer.print("kitsune cycled {d} times\n", .{iglot_vm.kitsune.cycles});
+        try writer.print("allocated bytes: {d}\n", .{iglot_vm.object_heap.allocated_bytes});
     }
 }
 
