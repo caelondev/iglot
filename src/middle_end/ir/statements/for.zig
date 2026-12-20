@@ -197,7 +197,7 @@ fn buildRange(self: *IglotIR, allocator: std.mem.Allocator, f: *const typed_ast.
             .result = at_end,
             .sema_type = .int,
         });
-        try self.emitBranch(allocator, .{ .cond_branch = .{ .condition = at_end, .true_block = advance_block.id, .false_block = merge_block.id } });
+        try self.emitBranch(allocator, .{ .cond_branch = .{ .condition = at_end, .true_block = merge_block.id, .false_block = advance_block.id } });
         self.goToBlock(advance_block);
     }
 
