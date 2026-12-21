@@ -9,7 +9,7 @@ pub const Object = union(enum) {
     struct_init: StructInit,
 
     pub const String = struct {
-        bytes: []const u8,
+        bytes: []u8,
     };
 
     pub const Array = struct {

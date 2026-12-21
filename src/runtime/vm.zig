@@ -302,6 +302,32 @@ pub const IglotVM = struct {
                     arr.elements[@intCast(idx)] = regs[ins.c];
                     self.kitsune.barrierBack(regs[ins.a].heap_ref);
                 },
+                .ig_string_get => {
+                    const idx = switch (regs[ins.c]) {
+                        .int => |i| i,
+                        .wideint => |i| i,
+                        else => unreachable,
+                    };
+
+                    const str = self.object_heap.resolveRef(regs[ins.b].heap_ref).string;
+                    if (idx < 0 or idx >= str.bytes.len) return self.indexOob(idx, str.bytes.len);
+
+                    regs[ins.a] = .{ .char = str.bytes[@intCast(idx)] };
+                },
+
+                .ig_string_set => {
+                    const idx = switch (regs[ins.b]) {
+                        .int => |i| i,
+                        .wideint => |i| i,
+                        else => unreachable,
+                    };
+
+                    const str = self.object_heap.resolveRef(regs[ins.b].heap_ref).string;
+                    if (idx < 0 or idx >= str.bytes.len) return self.indexOob(idx, str.bytes.len);
+
+                    str.bytes[@intCast(idx)] = regs[ins.c].char;
+                    self.kitsune.barrierBack(regs[ins.a].heap_ref);
+                },
                 .ig_dyn_array_get => {
                     const idx = switch (regs[ins.c]) {
                         .int => |i| i,

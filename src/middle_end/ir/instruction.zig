@@ -64,6 +64,11 @@ pub const Opcode = enum {
     call_builtin,
     param,
 
+    // string
+    string_len,
+    string_get,
+    string_set,
+
     // constants
     const_int,
     const_wideint,
@@ -74,7 +79,6 @@ pub const Opcode = enum {
     const_fn,
     const_null,
 
-    string_len,
     @"unreachable",
 };
 

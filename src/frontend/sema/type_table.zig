@@ -12,6 +12,7 @@ pub const builtin_type_map: std.StaticStringMap(SemaType) = .initComptime(.{
     .{ "double", .double },
     .{ "bool", .bool },
     .{ "void", .void },
+    .{ "char", .char },
 });
 
 pub const SemaArraySize = union(enum) {

@@ -130,11 +130,15 @@ fn isPure(i: inst.Instruction) bool {
         .array_get,
         .dyn_array_get,
         .unwrap_null,
+        .string_get,
+
         // writes
         .array_set,
         .dyn_array_set,
+        .string_set,
         .struct_set,
         .store_global,
+
         // calls
         .call,
         .call_builtin,

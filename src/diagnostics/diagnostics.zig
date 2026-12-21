@@ -15,7 +15,7 @@ pub const IglotDiagnostic = struct {
         warning,
     };
 
-    pub const Indexable = enum { fixed_array };
+    pub const Indexable = enum { fixed_array, string, dynamic_array };
 
     pub const Kind = union(enum) {
         // Parser
@@ -272,6 +272,8 @@ pub const IglotDiagnostic = struct {
 
 fn fmtIndexLeft(idx: IglotDiagnostic.Indexable) []const u8 {
     return switch (idx) {
+        .string => "string",
+        .dynamic_array => "dynamic array",
         .fixed_array => "fixed array",
     };
 }

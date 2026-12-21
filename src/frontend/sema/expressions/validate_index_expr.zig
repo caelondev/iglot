@@ -6,6 +6,11 @@ const Span = @import("../../lexer/tokens.zig").Span;
 const IglotDiagnostic = @import("../../../diagnostics/diagnostics.zig").IglotDiagnostic;
 const IglotSemanticAnalyzer = @import("../sema.zig").IglotSemanticAnalyzer;
 
+const Indexable = struct {
+    kind: IglotDiagnostic.Indexable,
+    element: tt.SemaType,
+};
+
 pub fn validateIndexExpr(
     sema: *IglotSemanticAnalyzer,
     allocator: std.mem.Allocator,
@@ -14,7 +19,7 @@ pub fn validateIndexExpr(
 ) anyerror!?*typed_ast.TypedExpr {
     const left = try sema.validateExpression(allocator, a.left, a.left.span, null) orelse return null;
 
-    const result_type = indexResultType(left.sem_type) orelse {
+    const indexable = classifyIndexable(left.sem_type) orelse {
         try sema.reportError(allocator, .{
             .span = a.left.span,
             .kind = .{
@@ -27,24 +32,23 @@ pub fn validateIndexExpr(
     };
 
     const index = try sema.validateExpression(allocator, a.index, a.index.span, null) orelse return null;
-    if (requiresIntegerIndex(left.sem_type)) {
-        if (!isIntegerType(index.sem_type)) {
-            try sema.reportError(allocator, .{
-                .span = index.span,
-                .kind = .{
-                    .InvalidIndexType = .{
-                        .found = index.sem_type,
-                        .left = .fixed_array,
-                    },
+
+    if (!isIntegerType(index.sem_type)) {
+        try sema.reportError(allocator, .{
+            .span = index.span,
+            .kind = .{
+                .InvalidIndexType = .{
+                    .found = index.sem_type,
+                    .left = indexable.kind,
                 },
-            });
-        }
+            },
+        });
     }
 
     const node = try allocator.create(typed_ast.TypedExpr);
     node.* = .{
         .span = span,
-        .sem_type = result_type,
+        .sem_type = indexable.element,
         .place = switch (left.place) {
             .value => .value,
             .place => |p| .{ .place = .{
@@ -57,7 +61,7 @@ pub fn validateIndexExpr(
             .index = .{
                 .left = left,
                 .index = index,
-                .sema_type = result_type,
+                .sema_type = indexable.element,
             },
         },
     };
@@ -65,12 +69,23 @@ pub fn validateIndexExpr(
     return node;
 }
 
-fn indexResultType(left_t: tt.SemaType) ?tt.SemaType {
+fn classifyIndexable(left_t: tt.SemaType) ?Indexable {
     return switch (left_t) {
-        .array => |arr| arr.element_type.*,
+        .array => |arr| {
+            const kind: IglotDiagnostic.Indexable = switch (arr.size) {
+                .dynamic => .dynamic_array,
+                .unbounded => .fixed_array,
+                .known => .fixed_array,
+                .infer, .unknown => return null,
+            };
 
-        // .string => .char, // TODO: implement string indexing
-        .string,
+            return .{
+                .kind = kind,
+                .element = arr.element_type.*,
+            };
+        },
+        .string => .{ .kind = .string, .element = .char },
+
         .constant,
         .any,
         .bool,
@@ -92,32 +107,6 @@ fn indexResultType(left_t: tt.SemaType) ?tt.SemaType {
     };
 }
 
-fn requiresIntegerIndex(left_t: tt.SemaType) bool {
-    return switch (left_t) {
-        .array => true,
-
-        .any,
-        .bool,
-        .char,
-        .constant,
-        .double,
-        .err,
-        .float,
-        .function,
-        .int,
-        .number,
-        .string,
-        .void,
-        .wideint,
-        .@"struct",
-        .nullable,
-        .noreturn,
-        .null,
-        .generic_function,
-        => false,
-    };
-}
-
 fn isIntegerType(idx: tt.SemaType) bool {
     return switch (idx) {
         .err,
@@ -126,7 +115,6 @@ fn isIntegerType(idx: tt.SemaType) bool {
         => true,
 
         .any,
-        .array,
         .nullable,
         .bool,
         .char,
@@ -141,6 +129,7 @@ fn isIntegerType(idx: tt.SemaType) bool {
         .noreturn,
         .null,
         .generic_function,
+        .array,
         => false,
     };
 }

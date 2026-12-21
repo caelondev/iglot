@@ -216,6 +216,7 @@ fn writeTypeName(out: *std.Io.Writer, vm: *IglotVM, v: IglotValue) std.Io.Writer
         .double => try out.writeAll("double"),
         .bool => try out.writeAll("bool"),
         .null => try out.writeAll("null"),
+        .char => try out.writeAll("char"),
         .builtin_ref => try out.writeAll("builtin_function"),
         .func => try out.writeAll("function"),
         .heap_ref => |ref| switch (vm.object_heap.resolveRef(ref).*) {
@@ -335,6 +336,7 @@ fn writeValue(out: *std.Io.Writer, obj_heap: *ObjectHeap, v: IglotValue, nested:
         .func => |id| try out.print("<fn [{d}]>", .{id}),
         .builtin_ref => |ref| try out.print("<builtin fn [{d}]>", .{ref}),
         .null => try out.writeAll("null"),
+        .char => |c| try out.print("{c}", .{c}),
         .heap_ref => |ref| {
             const val = obj_heap.resolveRef(ref);
             try writeHeapValue(out, obj_heap, val, nested);

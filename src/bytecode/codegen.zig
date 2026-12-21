@@ -138,6 +138,8 @@ pub const IglotCodegen = struct {
             .array_set => try self.emit(allocator, .rrr(.ig_array_set, try self.reg(ins.operands[0]), try self.reg(ins.data.index), try self.reg(ins.operands[1]))),
             .dyn_array_get => try self.emit(allocator, .rrr(.ig_dyn_array_get, try self.reg(ins.result.?), try self.reg(ins.operands[0]), try self.reg(ins.data.index))),
             .dyn_array_set => try self.emit(allocator, .rrr(.ig_dyn_array_set, try self.reg(ins.operands[0]), try self.reg(ins.data.index), try self.reg(ins.operands[1]))),
+            .string_get => try self.emit(allocator, .rrr(.ig_string_get, try self.reg(ins.result.?), try self.reg(ins.operands[0]), try self.reg(ins.data.index))),
+            .string_set => try self.emit(allocator, .rrr(.ig_string_set, try self.reg(ins.operands[0]), try self.reg(ins.data.index), try self.reg(ins.operands[1]))),
             .struct_get => {
                 try self.emit(allocator, .rr(.ig_struct_get, try self.reg(ins.result.?), try self.reg(ins.operands[0])));
                 try self.emit(allocator, .i(.ig_extra, ins.data.field_index));

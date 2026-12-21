@@ -6,7 +6,7 @@ pub const IglotOpcode = enum(u8) {
     // 0x00 misc
     ig_nop = 0x00,
 
-    // 0x10 - 0x40 arithmetic, one 16 slot block per type
+    // 0x10 - 0x40 arithmetic
     ig_add_i = 0x10,
     ig_sub_i = 0x11,
     ig_mul_i = 0x12,
@@ -35,12 +35,12 @@ pub const IglotOpcode = enum(u8) {
     ig_mod_d = 0x44,
     ig_neg_d = 0x45,
 
-    // 0x50 logical (bools stored as 0/1)
+    // 0x50 logical
     ig_not = 0x50,
     ig_and = 0x51,
     ig_or = 0x52,
 
-    // 0x60 - 0x90 comparisons, one 16 slot block per type (bool eq/ne reuse the _i versions)
+    // 0x60 - 0x90 comparisons
     ig_lt_i = 0x60,
     ig_le_i = 0x61,
     ig_gt_i = 0x62,
@@ -73,9 +73,12 @@ pub const IglotOpcode = enum(u8) {
     ig_eq_str = 0xA0,
     ig_ne_str = 0xA1,
     ig_string_len = 0xA2,
-    ig_eq_null = 0xA3,
-    ig_ne_null = 0xA4,
-    ig_null_unwrap = 0xA5,
+    ig_string_get = 0xA3,
+    ig_string_set = 0xA4,
+
+    ig_eq_null = 0xA5,
+    ig_ne_null = 0xA6,
+    ig_null_unwrap = 0xA7,
 
     // 0xB0 data movement
     ig_mov = 0xB0,
@@ -85,7 +88,7 @@ pub const IglotOpcode = enum(u8) {
     ig_load_param = 0xB4,
     ig_load_builtin_fn = 0xB5,
 
-    // 0xC0 constants (constant pool index, except bool and null)
+    // 0xC0 constants
     ig_const_i = 0xC0,
     ig_const_w = 0xC1,
     ig_const_f = 0xC2,
@@ -290,6 +293,8 @@ pub fn format(op: IglotOpcode) OperandFormat {
         .ig_dyn_array_pack,
         .ig_dyn_array_get,
         .ig_dyn_array_set,
+        .ig_string_get,
+        .ig_string_set,
         => .rrr,
 
         .ig_load_global,
