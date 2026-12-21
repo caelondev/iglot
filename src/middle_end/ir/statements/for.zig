@@ -30,7 +30,7 @@ fn buildCollection(self: *IglotIR, allocator: std.mem.Allocator, f: *const typed
         std.debug.panic("for collection: iterable failed to lower after sema passed", .{});
 
     const coll_len = self.current_fn.newVReg();
-    try self.emitObjLen(allocator, it, null, coll_len);
+    try self.emitObjLen(allocator, it, coll, coll_len);
 
     const zero = self.current_fn.newVReg();
     try self.emit(allocator, .{

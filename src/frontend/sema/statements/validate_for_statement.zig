@@ -134,6 +134,7 @@ pub fn validateForStatement(
 fn getIterableInfo(t: tt.SemaType) ?IterableInfo {
     return switch (t) {
         .array => |a| .{ .kind = .array, .element_type = a.element_type.* },
+        .string => .{ .kind = .string, .element_type = .char },
 
         .constant,
         .bool,
@@ -149,7 +150,6 @@ fn getIterableInfo(t: tt.SemaType) ?IterableInfo {
         .null,
         .nullable,
         .number,
-        .string,
         .void,
         .wideint,
         .generic_function,

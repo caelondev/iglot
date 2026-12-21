@@ -3,8 +3,7 @@ module main;
 fn main() void: {
   str ::= "hello";
 
-  for i in 0..str.count: {
-    c :: char = str.[i];
-    println#({ c });
+  for i, c in str: {
+    println#({ i, c });
   }
 }

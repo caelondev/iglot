@@ -509,6 +509,13 @@ pub const IglotIR = struct {
                 .result = elem,
                 .sema_type = coll_type.array.element_type.*,
             }),
+            .string => try self.emit(allocator, .{
+                .op = .string_get,
+                .data = .{ .index = idx },
+                .operands = try allocator.dupe(inst.VReg, &.{coll}),
+                .result = elem,
+                .sema_type = .char,
+            }),
             else => std.debug.panic("emitElemLoad: not iterable", .{}),
         }
         return elem;
