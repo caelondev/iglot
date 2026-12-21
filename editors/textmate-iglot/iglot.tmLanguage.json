@@ -100,7 +100,7 @@
         },
         {
           "name": "support.type.primitive.iglot",
-          "match": "\\b(int|wideint|float|double|bool|string|null|void)\\b"
+          "match": "\\b(int|wideint|float|double|bool|string|char|null|void)\\b"
         },
         {
           "name": "entity.name.type.iglot",

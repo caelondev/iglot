@@ -135,6 +135,7 @@ export default grammar({
     primitive_type: $ => choice(
       "int", "wideint", "float", "double",
       "bool", "string", "null", "void",
+      "char",
     ),
 
     constant: $ => prec(1, seq("const", $._type)),
