@@ -211,7 +211,7 @@ pub const TypedForRange = struct {
     inclusive: bool,
 };
 
-pub const IterableKind = enum { array };
+pub const IterableKind = enum { array, string };
 
 pub const TypedCollection = struct {
     value: *TypedExpr,

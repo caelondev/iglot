@@ -333,10 +333,18 @@ pub const IglotIR = struct {
             .member => |*m| try buildMemberExpr(self, allocator, m),
             .builtin_member => |*m| blk: {
                 const dest = self.current_fn.newVReg();
-                _ = try self.buildExpression(allocator, m.object) orelse return null;
+                const obj_dest = try self.buildExpression(allocator, m.object) orelse return null;
 
                 switch (m.member) {
-                    .count => try self.emitObjLen(allocator, .{ .value = m.object, .kind = .array }, dest),
+                    .count => {
+                        const it: typed_ast.IterableKind = switch (m.object.sem_type) {
+                            .string => .string,
+                            .array => .array,
+                            else => unreachable,
+                        };
+
+                        try self.emitObjLen(allocator, .{ .value = m.object, .kind = it }, obj_dest, dest);
+                    },
                 }
 
                 break :blk dest;
@@ -351,7 +359,13 @@ pub const IglotIR = struct {
         };
     }
 
-    pub fn emitObjLen(self: *Self, allocator: std.mem.Allocator, coll: typed_ast.TypedCollection, dest: inst.VReg) !void {
+    pub fn emitObjLen(
+        self: *Self,
+        allocator: std.mem.Allocator,
+        coll: typed_ast.TypedCollection,
+        obj_dest: ?inst.VReg,
+        dest: inst.VReg,
+    ) !void {
         switch (coll.kind) {
             .array => {
                 // sema guarantees resolve array size
@@ -360,6 +374,15 @@ pub const IglotIR = struct {
                     .data = .{ .constant = .{ .int = @intCast(size) } },
                     .op = .const_int,
                     .operands = &.{},
+                    .result = dest,
+                    .sema_type = .int,
+                });
+            },
+            .string => {
+                try self.emit(allocator, .{
+                    .data = .none,
+                    .op = .string_len,
+                    .operands = try allocator.dupe(inst.VReg, &.{obj_dest.?}),
                     .result = dest,
                     .sema_type = .int,
                 });

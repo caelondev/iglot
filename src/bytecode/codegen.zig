@@ -96,11 +96,14 @@ pub const IglotCodegen = struct {
 
             .ret => try self.emit(allocator, .r(.ig_ret, try self.reg(ins.operands[0]))),
             .ret_void => try self.emit(allocator, .n(.ig_ret_void)),
+
             .store_global => try self.emit(allocator, .ri(.ig_store_global, try self.reg(ins.operands[0]), ins.data.global.id)),
             .load_global => try self.emit(allocator, .ri(.ig_load_global, try self.reg(ins.result.?), ins.data.global.id)),
             .array_pack => try self.genArrayPack(allocator, ins),
             .dyn_array_pack => try self.genDynArrayPack(allocator, ins),
             .struct_pack => try self.genStructPack(allocator, ins),
+
+            .string_len => try self.emit(allocator, .rr(.ig_string_len, try self.reg(ins.result.?), try self.reg(ins.operands[0]))),
 
             .param => try self.emit(allocator, .ri(.ig_load_param, try self.reg(ins.result.?), ins.operands[0].id)),
 
@@ -165,6 +168,7 @@ pub const IglotCodegen = struct {
             .string => |s| try self.emit(allocator, I.ri(.ig_const_str, dest, try pool.addString(allocator, s))),
             .bool => |b| try self.emit(allocator, I.ri(.ig_const_bool, dest, @intFromBool(b))),
             .func => |f| try self.emit(allocator, I.ri(.ig_const_fn, dest, f.id)),
+            .char => |c| try self.emit(allocator, I.ri(.ig_const_char, dest, c)),
             .null => try self.emit(allocator, I.r(.ig_const_null, dest)),
         }
 

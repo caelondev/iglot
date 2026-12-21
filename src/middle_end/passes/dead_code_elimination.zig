@@ -117,6 +117,7 @@ fn isPure(i: inst.Instruction) bool {
         .dyn_array_pack,
         .struct_pack,
         .struct_get,
+        .string_len,
         => true,
 
         // can trap (overflow, div by zero, oob, null)

@@ -59,26 +59,7 @@ pub fn validateMemberExpr(
         return node;
     }
 
-    if (obj.sem_type == .array) {
-        if (std.meta.stringToEnum(typed_ast.BuiltinMember, m.property.ident.value)) |member| {
-            switch (member) {
-                .count => switch (obj.sem_type.array.size) {
-                    .dynamic, .known => {},
-                    .unknown => return null,
-                    .infer, .unbounded => std.debug.panic("array.count: unresolved size", .{}),
-                },
-            }
-
-            const node = try allocator.create(typed_ast.TypedExpr);
-            node.* = .{
-                .kind = .{ .builtin_member = .{ .object = obj, .member = member } },
-                .span = span,
-                .place = .value,
-                .sem_type = .int,
-            };
-            return node;
-        }
-    }
+    if (try isBuiltinMember(allocator, obj, m, span)) |mem| return mem;
 
     const struct_type: *tt.SemaType.Struct = switch (obj.sem_type) {
         .@"struct" => |s| s,
@@ -121,4 +102,73 @@ pub fn validateMemberExpr(
     };
 
     return result;
+}
+
+fn isBuiltinMember(
+    allocator: std.mem.Allocator,
+    obj: *typed_ast.TypedExpr,
+    m: *const ast.MemberExpression,
+    span: Span,
+) !?*typed_ast.TypedExpr {
+    switch (obj.sem_type) {
+        .array => {
+            if (std.meta.stringToEnum(typed_ast.BuiltinMember, m.property.ident.value)) |member| {
+                switch (member) {
+                    .count => switch (obj.sem_type.array.size) {
+                        .dynamic, .known => {},
+                        .unknown => return null,
+                        .infer, .unbounded => std.debug.panic("array.count: unresolved size", .{}),
+                    },
+                }
+
+                const node = try allocator.create(typed_ast.TypedExpr);
+                node.* = .{
+                    .kind = .{ .builtin_member = .{ .object = obj, .member = member } },
+                    .span = span,
+                    .place = .value,
+                    .sem_type = .int,
+                };
+                return node;
+            }
+
+            return null;
+        },
+        .string => {
+            if (std.meta.stringToEnum(typed_ast.BuiltinMember, m.property.ident.value)) |member| {
+                switch (member) {
+                    .count => {},
+                }
+
+                const node = try allocator.create(typed_ast.TypedExpr);
+                node.* = .{
+                    .kind = .{ .builtin_member = .{ .object = obj, .member = member } },
+                    .span = span,
+                    .place = .value,
+                    .sem_type = .int,
+                };
+                return node;
+            }
+
+            return null;
+        },
+
+        .char,
+        .@"struct",
+        .any,
+        .bool,
+        .constant,
+        .double,
+        .err,
+        .float,
+        .function,
+        .generic_function,
+        .int,
+        .noreturn,
+        .null,
+        .nullable,
+        .number,
+        .void,
+        .wideint,
+        => return null,
+    }
 }

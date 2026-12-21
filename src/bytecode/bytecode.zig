@@ -2,9 +2,11 @@ const std = @import("std");
 
 pub const IglotOpcode = enum(u8) {
     // suffixes: i = int (i64), w = wideint (i128), f = float (f32), d = double (f64)
+
+    // 0x00 misc
     ig_nop = 0x00,
 
-    // arithmetic, one 16 slot block per type
+    // 0x10 - 0x40 arithmetic, one 16 slot block per type
     ig_add_i = 0x10,
     ig_sub_i = 0x11,
     ig_mul_i = 0x12,
@@ -33,12 +35,12 @@ pub const IglotOpcode = enum(u8) {
     ig_mod_d = 0x44,
     ig_neg_d = 0x45,
 
-    // logical (bools stored as 0/1)
+    // 0x50 logical (bools stored as 0/1)
     ig_not = 0x50,
     ig_and = 0x51,
     ig_or = 0x52,
 
-    // comparisons, one 16 slot block per type (bool eq/ne reuse the _i versions)
+    // 0x60 - 0x90 comparisons, one 16 slot block per type (bool eq/ne reuse the _i versions)
     ig_lt_i = 0x60,
     ig_le_i = 0x61,
     ig_gt_i = 0x62,
@@ -67,64 +69,66 @@ pub const IglotOpcode = enum(u8) {
     ig_eq_d = 0x94,
     ig_ne_d = 0x95,
 
-    ig_eq_str = 0x96,
-    ig_ne_str = 0x97,
+    // 0xA0 strings and nullables
+    ig_eq_str = 0xA0,
+    ig_ne_str = 0xA1,
+    ig_string_len = 0xA2,
+    ig_eq_null = 0xA3,
+    ig_ne_null = 0xA4,
+    ig_null_unwrap = 0xA5,
 
-    // data movement
-    ig_mov = 0xA0,
-    ig_load_global = 0xA1,
-    ig_store_global = 0xA2,
-    ig_load_fn = 0xA3,
+    // 0xB0 data movement
+    ig_mov = 0xB0,
+    ig_load_global = 0xB1,
+    ig_store_global = 0xB2,
+    ig_load_fn = 0xB3,
+    ig_load_param = 0xB4,
+    ig_load_builtin_fn = 0xB5,
 
-    // constants (constant pool index, except bool and null)
-    ig_const_i = 0xB0,
-    ig_const_w = 0xB1,
-    ig_const_f = 0xB2,
-    ig_const_d = 0xB3,
-    ig_const_str = 0xB4,
-    ig_const_bool = 0xB5,
-    ig_const_fn = 0xB6,
-    ig_const_null = 0xB7,
+    // 0xC0 constants (constant pool index, except bool and null)
+    ig_const_i = 0xC0,
+    ig_const_w = 0xC1,
+    ig_const_f = 0xC2,
+    ig_const_d = 0xC3,
+    ig_const_str = 0xC4,
+    ig_const_char = 0xC5,
+    ig_const_bool = 0xC6,
+    ig_const_fn = 0xC7,
+    ig_const_null = 0xC8,
 
-    // control flow
-    ig_jmp = 0xC0,
-    ig_jmp_if = 0xC1,
-    ig_jmp_ifnot = 0xC2,
-    ig_ret = 0xC3,
-    ig_ret_void = 0xC4,
+    // 0xD0 control flow and calls
+    ig_jmp = 0xD0,
+    ig_jmp_if = 0xD1,
+    ig_jmp_ifnot = 0xD2,
+    ig_ret = 0xD3,
+    ig_ret_void = 0xD4,
 
-    // calls
     //   ig_call  a = window start: function id in r[a], arguments in r[a+1 .. r[a+b]]
     //            b = argument count
     //            c = caller register that receives the result (no_reg for void)
     //   the callee's frame starts at r[a+1], so its r0 is argument 0
-    ig_load_param = 0xD0,
-    ig_call = 0xD1,
+    ig_call = 0xD5,
 
     //   ig_call_builtin  a = window start: r[a] unused, arguments in r[a+1 ..]
     //            b = builtin id (index into builtins.table, NOT an arg count)
     //            c = caller register that receives the result (no_reg for void)
     //            arg count comes from the table entry, not the instruction
-    ig_call_builtin = 0xD2,
-    ig_load_builtin_fn = 0xD3,
+    ig_call_builtin = 0xD6,
 
-    ig_array_pack = 0xD4,
-    ig_array_get = 0xD5,
-    ig_array_set = 0xD6,
+    // 0xE0 aggregates
+    ig_array_pack = 0xE0,
+    ig_array_get = 0xE1,
+    ig_array_set = 0xE2,
 
-    ig_struct_pack = 0xD7,
-    ig_struct_get = 0xD8,
-    ig_struct_set = 0xD9,
+    ig_struct_pack = 0xE3,
+    ig_struct_get = 0xE4,
+    ig_struct_set = 0xE5,
 
-    ig_dyn_array_pack = 0xDA,
-    ig_dyn_array_get = 0xDB,
-    ig_dyn_array_set = 0xDC,
+    ig_dyn_array_pack = 0xE6,
+    ig_dyn_array_get = 0xE7,
+    ig_dyn_array_set = 0xE8,
 
-    ig_null_unwrap = 0xDD,
-    ig_ne_null = 0xDE,
-    ig_eq_null = 0xDF,
-
-    // 0xE0 to 0xFD reserved for future instructions
+    // 0xF0 reserved for future use
 
     // payload word for the previous instruction, never dispatched
     ig_extra = 0xFE,
@@ -227,6 +231,7 @@ pub fn format(op: IglotOpcode) OperandFormat {
         .ig_null_unwrap,
         .ig_eq_null,
         .ig_ne_null,
+        .ig_string_len,
         => .rr,
 
         .ig_add_i,
@@ -297,6 +302,7 @@ pub fn format(op: IglotOpcode) OperandFormat {
         .ig_const_f,
         .ig_const_d,
         .ig_const_str,
+        .ig_const_char,
         .ig_const_bool,
         .ig_const_fn,
         .ig_jmp_if,

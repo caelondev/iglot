@@ -74,6 +74,7 @@ pub const Opcode = enum {
     const_fn,
     const_null,
 
+    string_len,
     @"unreachable",
 };
 
@@ -110,6 +111,7 @@ pub const ConstantValue = union(enum) {
     float: f32,
     double: f64,
     string: []const u8,
+    char: u8,
     bool: bool,
     func: FunctionRef,
     null,

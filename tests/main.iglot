@@ -1,5 +1,9 @@
 module main;
 
 fn main() void: {
-  println#({ 100 % 2 });
+  str ::= "hello";
+
+  for i in 0..str.count: {
+    println#({ i });
+  }
 }

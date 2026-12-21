@@ -140,6 +140,7 @@ fn printConstant(writer: *std.Io.Writer, c: ir.ConstantValue) !void {
         .string => |s| try writer.print("\"{s}\"", .{s}),
         .bool => |b| try writer.print("{}", .{b}),
         .func => |f| try writer.print("@fn {d}", .{f.id}),
+        .char => |v| try writer.print("\'{c}\'", .{v}),
         .null => try writer.writeAll("null"),
     }
 }
