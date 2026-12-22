@@ -72,6 +72,8 @@
 (integer) @number
 (float) @number
 (string) @string
+(char) @string
+(escape_sequence) @string.special
 
 (member
   property: (identifier) @property)

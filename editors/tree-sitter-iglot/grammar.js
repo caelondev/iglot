@@ -211,6 +211,7 @@ export default grammar({
       $.integer,
       $.float,
       $.string,
+      $.char,
       $.group,
       $.call,
       $.builtin_call,
@@ -233,7 +234,31 @@ export default grammar({
     integer: $ => /[0-9]+/,
     float: $ => /[0-9]+\.[0-9]+/,
     comment: _ => /--[^\n]*/,
-    string: $ => /"([^"\\]|\\.)*"/,
+    string: $ => seq(
+      '"',
+      repeat(choice(
+        $.escape_sequence,
+        token.immediate(prec(1, /[^"\\]+/)),
+      )),
+      token.immediate('"'),
+    ),
+    char: $ => seq(
+      "'",
+      choice(
+        $.escape_sequence,
+        token.immediate(prec(1, /[^'\\\n]/)),
+      ),
+      token.immediate("'"),
+    ),
+
+    escape_sequence: _ => token.immediate(seq(
+      "\\",
+      choice(
+        /[nrt0abfve\\'"]/,
+        /x[0-9a-fA-F]{2}/,
+        /u\{[0-9a-fA-F]{1,6}\}/,
+      ),
+    )),
     group: $ => seq("(", $._expression, ")"),
     call: $ => prec.left(PREC.postfix, seq(field("callee", $._expression), "(", optional(commaSep1($._expression)), ")")),
     generic_inst: $ => prec.left(PREC.postfix, seq(field("left", $._expression), $.generic_param)),

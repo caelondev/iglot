@@ -4,6 +4,7 @@
   "patterns": [
     { "include": "#comment" },
     { "include": "#string" },
+    { "include": "#char" },
     { "include": "#module-decl" },
     { "include": "#import-decl" },
     { "include": "#function-decl" },
@@ -41,7 +42,28 @@
       "name": "string.quoted.double.iglot",
       "begin": "\"",
       "end": "\"",
-      "patterns": [{ "match": "\\\\." }]
+      "patterns": [{ "include": "#escape" }]
+    },
+
+    "char": {
+      "name": "string.quoted.single.iglot",
+      "match": "'(?:(\\\\(?:[nrt0abfve\\\\'\"]|x[0-9a-fA-F]{2}|u\\{[0-9a-fA-F]{1,6}\\}))|[^'\\\\\\n])'",
+      "captures": {
+        "1": { "name": "constant.character.escape.iglot" }
+      }
+    },
+
+    "escape": {
+      "patterns": [
+        {
+          "name": "constant.character.escape.iglot",
+          "match": "\\\\(?:[nrt0abfve\\\\'\"]|x[0-9a-fA-F]{2}|u\\{[0-9a-fA-F]{1,6}\\})"
+        },
+        {
+          "name": "invalid.illegal.escape.iglot",
+          "match": "\\\\."
+        }
+      ]
     },
 
     "keyword-other": {
