@@ -16,6 +16,7 @@ fn ops(allocator: std.mem.Allocator, regs: []const VReg) ![]const VReg {
 
 fn buildCollection(self: *IglotIR, allocator: std.mem.Allocator, f: *const typed_ast.TypedForStatement) !void {
     const it = f.iterable.collection;
+    const is_string = it.value.sem_type == .string;
 
     const init_block = try self.current_fn.newBlock(allocator, "for.init");
     const cond_block = try self.current_fn.newBlock(allocator, "for.cond");
@@ -70,10 +71,6 @@ fn buildCollection(self: *IglotIR, allocator: std.mem.Allocator, f: *const typed
 
     self.goToBlock(body_block);
 
-    const elem_reg = try self.emitElemLoad(allocator, coll, idx, f.iterable.collection.value.sem_type);
-    try self.current_scope.declare(allocator, f.value.value, elem_reg);
-
-    // optional index binding, copy so the body can't mutate the hidden counter
     if (f.index) |index_name| {
         const i_reg = self.current_fn.newVReg();
         try self.emit(allocator, .{
@@ -85,6 +82,19 @@ fn buildCollection(self: *IglotIR, allocator: std.mem.Allocator, f: *const typed
         });
         try self.current_scope.declare(allocator, index_name.value, i_reg);
     }
+
+    const elem_reg = if (is_string) blk: {
+        const ch = self.current_fn.newVReg();
+        try self.emit(allocator, .{
+            .op = .string_next,
+            .sema_type = .char,
+            .data = .none,
+            .operands = try ops(allocator, &.{ coll, idx }),
+            .result = ch,
+        });
+        break :blk ch;
+    } else try self.emitElemLoad(allocator, coll, idx, it.value.sem_type);
+    try self.current_scope.declare(allocator, f.value.value, elem_reg);
 
     try self.loop_stack.append(allocator, .{
         .break_block = merge_block.id,
@@ -101,21 +111,23 @@ fn buildCollection(self: *IglotIR, allocator: std.mem.Allocator, f: *const typed
 
     self.goToBlock(incr_block);
 
-    const one = self.current_fn.newVReg();
-    try self.emit(allocator, .{
-        .data = .{ .constant = .{ .int = 1 } },
-        .op = .const_int,
-        .operands = &.{},
-        .result = one,
-        .sema_type = .int,
-    });
-    try self.emit(allocator, .{
-        .data = .none,
-        .op = .add,
-        .operands = try ops(allocator, &.{ idx, one }),
-        .result = idx,
-        .sema_type = .int,
-    });
+    if (!is_string) {
+        const one = self.current_fn.newVReg();
+        try self.emit(allocator, .{
+            .data = .{ .constant = .{ .int = 1 } },
+            .op = .const_int,
+            .operands = &.{},
+            .result = one,
+            .sema_type = .int,
+        });
+        try self.emit(allocator, .{
+            .data = .none,
+            .op = .add,
+            .operands = try ops(allocator, &.{ idx, one }),
+            .result = idx,
+            .sema_type = .int,
+        });
+    }
     try self.emitBranch(allocator, .{ .target = cond_block.id });
 
     self.goToBlock(merge_block);

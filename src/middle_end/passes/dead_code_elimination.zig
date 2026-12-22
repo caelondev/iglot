@@ -132,6 +132,7 @@ fn isPure(i: inst.Instruction) bool {
         .dyn_array_get,
         .unwrap_null,
         .string_get,
+        .string_next,
 
         // writes
         .array_set,

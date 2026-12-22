@@ -49,7 +49,7 @@ pub fn report(
             .{ p.index, p.len },
         ),
         .char => |p| try w.print(
-            "char '{u}' (U+{X:0>4}) doesn't fit in one byte",
+            "char '{u}' (U+{X:0>4}) doesn't fit in one byte\n",
             .{ p, p },
         ),
     }
@@ -162,6 +162,7 @@ pub fn classify(err: IglotRuntimeError) ErrorClass {
         error.IntegerOverflow,
         error.IndexOutOfBounds,
         error.CharNotByte,
+        error.InvalidUtf8,
         => .runtime,
 
         error.NoEntryPoint,
@@ -274,7 +275,8 @@ fn describeError(err: IglotRuntimeError) []const u8 {
         error.DivisionByZero => "division by zero",
         error.IntegerOverflow => "integer overflow",
         error.IndexOutOfBounds => "index out of bounds",
-        error.CharNotByte => "the container can only hold a singls byte of data",
+        error.CharNotByte => "the container can only hold a single byte of data",
+        error.InvalidUtf8 => "string is not valid utf-8",
 
         error.NoEntryPoint => "no entry point, the module has no `main`",
         error.InvalidEntryReturnType => "`main` must return void",

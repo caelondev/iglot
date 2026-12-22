@@ -64,10 +64,11 @@ pub const Opcode = enum {
     call_builtin,
     param,
 
-    // string
+    // strings
     string_len,
     string_get,
     string_set,
+    string_next,
 
     // constants
     const_int,

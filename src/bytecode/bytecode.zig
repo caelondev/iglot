@@ -75,10 +75,12 @@ pub const IglotOpcode = enum(u8) {
     ig_string_len = 0xA2,
     ig_string_get = 0xA3,
     ig_string_set = 0xA4,
+    //   ig_string_next  a = dest char, b = string, c = byte cursor (read AND written)
+    ig_string_next = 0xA5,
 
-    ig_eq_null = 0xA5,
-    ig_ne_null = 0xA6,
-    ig_null_unwrap = 0xA7,
+    ig_eq_null = 0xA6,
+    ig_ne_null = 0xA7,
+    ig_null_unwrap = 0xA8,
 
     // 0xB0 data movement
     ig_mov = 0xB0,
@@ -295,6 +297,7 @@ pub fn format(op: IglotOpcode) OperandFormat {
         .ig_dyn_array_set,
         .ig_string_get,
         .ig_string_set,
+        .ig_string_next,
         => .rrr,
 
         .ig_load_global,

@@ -20,6 +20,7 @@ pub const IglotRuntimeError = error{
     IndexOutOfBounds,
     NullUnwrap,
     CharNotByte,
+    InvalidUtf8,
 } || builtins.BuiltinIglotFunctionError || KitsuneError;
 
 pub const CallFrame = struct {
@@ -331,6 +332,19 @@ pub const IglotVM = struct {
                     if (c > 0x7F) return self.charNotByte(c);
 
                     str.bytes[@intCast(idx)] = @intCast(c);
+                },
+                .ig_string_next => {
+                    const idx = regs[ins.c].int;
+                    const str = self.object_heap.resolveRef(regs[ins.b].heap_ref).string;
+                    if (idx < 0 or idx >= str.bytes.len) return self.indexOob(idx, str.bytes.len);
+
+                    const at: usize = @intCast(idx);
+                    const len = std.unicode.utf8ByteSequenceLength(str.bytes[at]) catch return error.InvalidUtf8;
+                    if (at + len > str.bytes.len) return error.InvalidUtf8;
+                    const cp = std.unicode.utf8Decode(str.bytes[at..][0..len]) catch return error.InvalidUtf8;
+
+                    regs[ins.a] = .{ .char = cp };
+                    regs[ins.c] = .{ .int = @intCast(at + len) };
                 },
                 .ig_dyn_array_get => {
                     const idx = switch (regs[ins.c]) {
