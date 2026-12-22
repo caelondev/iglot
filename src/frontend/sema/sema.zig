@@ -746,6 +746,11 @@ pub const IglotSemanticAnalyzer = struct {
                 node.* = .{ .span = span, .sem_type = .string, .kind = .{ .string = s } };
                 break :blk node;
             },
+            .char => |c| blk: {
+                const node = try allocator.create(typed_ast.TypedExpr);
+                node.* = .{ .span = span, .sem_type = .char, .kind = .{ .char = c } };
+                break :blk node;
+            },
             .identifier => |i| blk: {
                 if (self.type_table.lookupIdentifier(i.value) == null) {
                     if (!try self.resolveIfGlobal(allocator, self.current_module.?, i.value, span)) return null;
@@ -1136,6 +1141,7 @@ pub const IglotSemanticAnalyzer = struct {
             .prop_expr,
             .block_expr,
             .generic_inst,
+            .char,
             => null,
         };
     }

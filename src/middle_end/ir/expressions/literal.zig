@@ -1,10 +1,11 @@
 const std = @import("std");
 const ast = @import("../../../frontend/parser/ast.zig");
+const escapes = @import("../../../frontend/lexer/escapes.zig");
 const typed_ast = @import("../../../frontend/sema/typed_ast.zig");
 const inst = @import("../instruction.zig");
+const tt = @import("../../../frontend/sema/type_table.zig");
 const Function = @import("../function.zig").Function;
 const IglotIR = @import("../ir.zig").IglotIR;
-const tt = @import("../../../frontend/sema/type_table.zig");
 
 pub fn buildIntegerLit(ir: *IglotIR, allocator: std.mem.Allocator, i: *const ast.IntegerExpression, sema_type: tt.SemaType) !?inst.VReg {
     const c: struct { inst.ConstantValue, inst.Opcode } = switch (sema_type) {
@@ -72,9 +73,24 @@ pub fn buildDoubleLit(ir: *IglotIR, allocator: std.mem.Allocator, i: *const type
 
 pub fn buildStringLit(ir: *IglotIR, allocator: std.mem.Allocator, s: *const ast.StringExpression, sema_type: tt.SemaType) !?inst.VReg {
     const dest = ir.current_fn.newVReg();
+    const value = try escapes.decodeString(allocator, s.value);
     try ir.emit(allocator, .{
-        .data = .{ .constant = .{ .string = s.value } },
+        .data = .{ .constant = .{ .string = value } },
         .op = .const_string,
+        .operands = &.{},
+        .result = dest,
+        .sema_type = sema_type,
+    });
+
+    return dest;
+}
+pub fn buildCharLit(ir: *IglotIR, allocator: std.mem.Allocator, s: *const ast.CharExpression, sema_type: tt.SemaType) !?inst.VReg {
+    const dest = ir.current_fn.newVReg();
+    const value = try escapes.decodeChar(s.value);
+
+    try ir.emit(allocator, .{
+        .data = .{ .constant = .{ .char = value } },
+        .op = .const_char,
         .operands = &.{},
         .result = dest,
         .sema_type = sema_type,

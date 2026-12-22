@@ -13,6 +13,7 @@ pub const ErrorClass = enum { runtime, setup, internal, bug };
 pub const Payload = union(enum) {
     none,
     index: struct { index: i128, len: usize },
+    char: u21,
 };
 
 pub fn report(
@@ -46,6 +47,10 @@ pub fn report(
         .index => |p| try w.print(
             "index {d} is out of bounds for array of length {d}\n",
             .{ p.index, p.len },
+        ),
+        .char => |p| try w.print(
+            "char '{u}' (U+{X:0>4}) doesn't fit in one byte",
+            .{ p, p },
         ),
     }
 
@@ -156,6 +161,7 @@ pub fn classify(err: IglotRuntimeError) ErrorClass {
         error.DivisionByZero,
         error.IntegerOverflow,
         error.IndexOutOfBounds,
+        error.CharNotByte,
         => .runtime,
 
         error.NoEntryPoint,
@@ -268,6 +274,7 @@ fn describeError(err: IglotRuntimeError) []const u8 {
         error.DivisionByZero => "division by zero",
         error.IntegerOverflow => "integer overflow",
         error.IndexOutOfBounds => "index out of bounds",
+        error.CharNotByte => "the container can only hold a singls byte of data",
 
         error.NoEntryPoint => "no entry point, the module has no `main`",
         error.InvalidEntryReturnType => "`main` must return void",

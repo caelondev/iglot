@@ -19,6 +19,7 @@ pub const IglotRuntimeError = error{
     InvalidEntryReturnType,
     IndexOutOfBounds,
     NullUnwrap,
+    CharNotByte,
 } || builtins.BuiltinIglotFunctionError || KitsuneError;
 
 pub const CallFrame = struct {
@@ -132,6 +133,7 @@ pub const IglotVM = struct {
                 .ig_const_w => regs[ins.a] = .{ .wideint = pool.wideints.items[ins.imm()] },
                 .ig_const_f => regs[ins.a] = .{ .float = pool.floats.items[ins.imm()] },
                 .ig_const_d => regs[ins.a] = .{ .double = pool.doubles.items[ins.imm()] },
+                .ig_const_char => regs[ins.a] = .{ .char = pool.chars.items[ins.imm()] },
                 .ig_const_str => {
                     const val = pool.strings.items[ins.imm()];
                     const ref = try self.object_heap.createString(val);
@@ -322,11 +324,13 @@ pub const IglotVM = struct {
                         else => unreachable,
                     };
 
-                    const str = self.object_heap.resolveRef(regs[ins.b].heap_ref).string;
+                    const str = self.object_heap.resolveRef(regs[ins.a].heap_ref).string;
                     if (idx < 0 or idx >= str.bytes.len) return self.indexOob(idx, str.bytes.len);
 
-                    str.bytes[@intCast(idx)] = regs[ins.c].char;
-                    self.kitsune.barrierBack(regs[ins.a].heap_ref);
+                    const c = regs[ins.c].char;
+                    if (c > 0x7F) return self.charNotByte(c);
+
+                    str.bytes[@intCast(idx)] = @intCast(c);
                 },
                 .ig_dyn_array_get => {
                     const idx = switch (regs[ins.c]) {
@@ -425,6 +429,11 @@ pub const IglotVM = struct {
     inline fn indexOob(self: *Self, idx: i128, len: usize) IglotRuntimeError {
         self.payload = .{ .index = .{ .index = idx, .len = len } };
         return error.IndexOutOfBounds;
+    }
+
+    inline fn charNotByte(self: *Self, char: u21) IglotRuntimeError {
+        self.payload = .{ .char = char };
+        return error.CharNotByte;
     }
 };
 

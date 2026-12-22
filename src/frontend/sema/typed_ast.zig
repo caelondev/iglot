@@ -83,6 +83,7 @@ pub const TypedExpr = struct {
         float: ast.FloatExpression,
         double: TypedDoubleExpr,
         string: ast.StringExpression,
+        char: ast.CharExpression,
         identifier: TypedIdentifier,
         binary: TypedBinaryExpr,
         unary: TypedUnaryExpr,

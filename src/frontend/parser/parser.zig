@@ -59,6 +59,10 @@ pub const nud_exprs = [_]NullDenotedExpr{
         .callback = nud_lit.parseString,
     },
     .{
+        .token_kind = .char,
+        .callback = nud_lit.parseChar,
+    },
+    .{
         .token_kind = .identifier,
         .callback = nud_lit.parseIdentifier,
     },

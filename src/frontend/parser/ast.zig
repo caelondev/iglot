@@ -123,6 +123,7 @@ pub const Expression = struct {
         wide_integer: WideIntegerExpression,
         float: FloatExpression,
         string: StringExpression,
+        char: CharExpression,
         identifier: IdentifierExpression,
 
         // le regular expressions
@@ -172,6 +173,10 @@ pub const IntegerExpression = struct {
 
 pub const FloatExpression = struct {
     value: f64,
+};
+
+pub const CharExpression = struct {
+    value: []const u8,
 };
 
 pub const StringExpression = struct {

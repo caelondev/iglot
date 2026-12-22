@@ -92,6 +92,8 @@ pub const IglotCodegen = struct {
             .const_string,
             .const_bool,
             .const_fn,
+            .const_char,
+            .const_null,
             => _ = try self.genConstant(allocator, ins),
 
             .ret => try self.emit(allocator, .r(.ig_ret, try self.reg(ins.operands[0]))),
@@ -170,7 +172,7 @@ pub const IglotCodegen = struct {
             .string => |s| try self.emit(allocator, I.ri(.ig_const_str, dest, try pool.addString(allocator, s))),
             .bool => |b| try self.emit(allocator, I.ri(.ig_const_bool, dest, @intFromBool(b))),
             .func => |f| try self.emit(allocator, I.ri(.ig_const_fn, dest, f.id)),
-            .char => |c| try self.emit(allocator, I.ri(.ig_const_char, dest, c)),
+            .char => |c| try self.emit(allocator, I.ri(.ig_const_char, dest, try pool.addChar(allocator, c))),
             .null => try self.emit(allocator, I.r(.ig_const_null, dest)),
         }
 

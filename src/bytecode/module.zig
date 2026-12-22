@@ -36,6 +36,7 @@ pub const ConstantPool = struct {
     floats: std.ArrayListUnmanaged(f32),
     doubles: std.ArrayListUnmanaged(f64),
     strings: std.ArrayListUnmanaged([]const u8),
+    chars: std.ArrayListUnmanaged(u21),
 
     pub fn init() ConstantPool {
         return .{
@@ -44,6 +45,7 @@ pub const ConstantPool = struct {
             .floats = .empty,
             .doubles = .empty,
             .strings = .empty,
+            .chars = .empty,
         };
     }
 
@@ -53,6 +55,7 @@ pub const ConstantPool = struct {
         self.floats.deinit(alloc);
         self.doubles.deinit(alloc);
         self.strings.deinit(alloc);
+        self.chars.deinit(alloc);
     }
 
     pub fn addInt(self: *ConstantPool, alloc: std.mem.Allocator, v: i64) !u32 {
@@ -67,6 +70,9 @@ pub const ConstantPool = struct {
     }
     pub fn addDouble(self: *ConstantPool, alloc: std.mem.Allocator, v: f64) !u32 {
         return intern(f64, &self.doubles, alloc, v);
+    }
+    pub fn addChar(self: *ConstantPool, alloc: std.mem.Allocator, v: u21) !u32 {
+        return intern(u21, &self.chars, alloc, v);
     }
     pub fn addString(self: *ConstantPool, alloc: std.mem.Allocator, s: []const u8) !u32 {
         for (self.strings.items, 0..) |interned, i| {

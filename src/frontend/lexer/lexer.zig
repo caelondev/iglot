@@ -16,13 +16,14 @@
 //! The Iglot lexer converts a null-terminated source buffer into a stream
 //! of lexical tokens.
 //!
-//! The lexer recognizes identifiers, keywords, numeric and string literals,
-//! punctuation, operators, and illegal characters. Whitespace is consumed
-//! internally and does not produce tokens.
+//! The lexer recognizes identifiers, keywords, numeric, char and string
+//! literals, punctuation, operators, and illegal characters. Whitespace is
+//! consumed internally and does not produce tokens.
 //!
 //! Tokens retain slices of the original source buffer rather than allocating
 //! new memory. The caller must therefore keep `source` alive and unchanged
-//! for as long as the produced tokens are used.
+//! for as long as the produced tokens are used. Escapes are validated here
+//! but left raw; decode them with `escapes.zig`.
 //!
 //! Each token also carries source-location information describing its
 //! beginning and ending line and column.
@@ -33,6 +34,7 @@
 
 const std = @import("std");
 const tokens = @import("tokens.zig");
+const escapes = @import("escapes.zig");
 
 pub const IglotLexer = struct {
     source: []u8,
@@ -51,6 +53,7 @@ pub const IglotLexer = struct {
         identifier,
         numeric,
         strings,
+        char,
     };
 
     const Self = @This();
@@ -129,108 +132,48 @@ pub const IglotLexer = struct {
                         start = self.cursor;
                         continue :lexer .strings;
                     },
-
-                    '[' => {
+                    '\'' => {
                         self.advance();
-                        return self.newToken(.left_bracket, self.source[start..self.cursor]);
-                    },
-                    ']' => {
-                        self.advance();
-                        return self.newToken(.right_bracket, self.source[start..self.cursor]);
-                    },
-                    '{' => {
-                        self.advance();
-                        return self.newToken(.left_brace, self.source[start..self.cursor]);
-                    },
-                    '}' => {
-                        self.advance();
-                        return self.newToken(.right_brace, self.source[start..self.cursor]);
-                    },
-                    '(' => {
-                        self.advance();
-                        return self.newToken(.left_parenthesis, self.source[start..self.cursor]);
-                    },
-                    ')' => {
-                        self.advance();
-                        return self.newToken(.right_parenthesis, self.source[start..self.cursor]);
+                        start = self.cursor;
+                        continue :lexer .char;
                     },
 
-                    '+' => {
-                        self.advance();
-                        return self.newToken(.plus, self.source[start..self.cursor]);
-                    },
+                    '[' => return self.single(.left_bracket),
+                    ']' => return self.single(.right_bracket),
+                    '{' => return self.single(.left_brace),
+                    '}' => return self.single(.right_brace),
+                    '(' => return self.single(.left_parenthesis),
+                    ')' => return self.single(.right_parenthesis),
+                    '+' => return self.single(.plus),
+                    '*' => return self.single(.asterisk),
+                    '/' => return self.single(.slash),
+                    ';' => return self.single(.semicolon),
+                    '#' => return self.single(.hashtag),
+                    '@' => return self.single(.at),
+                    '?' => return self.single(.question),
+                    '%' => return self.single(.modulo),
+                    '|' => return self.single(.pipe),
+                    ',' => return self.single(.comma),
+
                     '-' => {
                         self.advance();
 
                         // comment
                         if (self.cur() == '-') {
-                            while (self.cur() != '\n') {
+                            while (!self.isAtEnd() and self.cur() != '\n') {
                                 self.advance();
                             }
                             continue :lexer .start;
                         }
                         return self.newToken(.minus, self.source[start..self.cursor]);
                     },
-                    '*' => {
-                        self.advance();
-                        return self.newToken(.asterisk, self.source[start..self.cursor]);
-                    },
-                    '/' => {
-                        self.advance();
-                        return self.newToken(.slash, self.source[start..self.cursor]);
-                    },
 
-                    '>' => {
-                        start = self.cursor;
-                        self.advance();
+                    '>' => return self.maybeEq(.greater, .greater_equal_to),
+                    '<' => return self.maybeEq(.less, .less_equal_to),
+                    '=' => return self.maybeEq(.assign, .equal_to),
+                    '!' => return self.maybeEq(.bang, .not_equal_to),
 
-                        if (self.cur() == '=') {
-                            self.advance();
-                            return self.newToken(.greater_equal_to, self.source[start..self.cursor]);
-                        }
-
-                        return self.newToken(.greater, self.source[start..self.cursor]);
-                    },
-                    '<' => {
-                        start = self.cursor;
-                        self.advance();
-
-                        if (self.cur() == '=') {
-                            self.advance();
-                            return self.newToken(.less_equal_to, self.source[start..self.cursor]);
-                        }
-
-                        return self.newToken(.less, self.source[start..self.cursor]);
-                    },
-                    '=' => {
-                        start = self.cursor;
-                        self.advance();
-
-                        if (self.cur() == '=') {
-                            self.advance();
-                            return self.newToken(.equal_to, self.source[start..self.cursor]);
-                        }
-
-                        return self.newToken(.assign, self.source[start..self.cursor]);
-                    },
-                    '!' => {
-                        start = self.cursor;
-                        self.advance();
-
-                        if (self.cur() == '=') {
-                            self.advance();
-                            return self.newToken(.not_equal_to, self.source[start..self.cursor]);
-                        }
-
-                        return self.newToken(.bang, self.source[start..self.cursor]);
-                    },
-
-                    ';' => {
-                        self.advance();
-                        return self.newToken(.semicolon, self.source[start..self.cursor]);
-                    },
                     ':' => {
-                        start = self.cursor;
                         self.advance();
 
                         if (self.cur() == ':') {
@@ -240,32 +183,7 @@ pub const IglotLexer = struct {
 
                         return self.newToken(.colon, self.source[start..self.cursor]);
                     },
-                    '#' => {
-                        self.advance();
-                        return self.newToken(.hashtag, self.source[start..self.cursor]);
-                    },
-                    '@' => {
-                        self.advance();
-                        return self.newToken(.at, self.source[start..self.cursor]);
-                    },
-                    '?' => {
-                        self.advance();
-                        return self.newToken(.question, self.source[start..self.cursor]);
-                    },
-                    '%' => {
-                        self.advance();
-                        return self.newToken(.modulo, self.source[start..self.cursor]);
-                    },
-                    '|' => {
-                        self.advance();
-                        return self.newToken(.pipe, self.source[start..self.cursor]);
-                    },
-                    ',' => {
-                        self.advance();
-                        return self.newToken(.comma, self.source[start..self.cursor]);
-                    },
                     '.' => {
-                        start = self.cursor;
                         self.advance();
 
                         if (self.cur() == '[') {
@@ -283,10 +201,7 @@ pub const IglotLexer = struct {
                         return self.newToken(.dot, self.source[start..self.cursor]);
                     },
 
-                    else => {
-                        self.advance();
-                        return self.newToken(.illegal, self.source[start..self.cursor]);
-                    },
+                    else => return self.single(.illegal),
                 }
             },
 
@@ -330,21 +245,66 @@ pub const IglotLexer = struct {
                 return self.newToken(.integer, lexeme);
             },
 
-            .strings => {
-                while (!self.isAtEnd() and self.cur() != '"') {
-                    self.advance();
-                }
-
-                if (self.isAtEnd()) {
-                    return self.errorToken("unterminated string literal");
-                }
-
-                const lexeme = self.source[start..self.cursor];
-                self.advance(); // eat the "
-
-                return self.newToken(.string, lexeme);
-            },
+            .strings => return self.quoted('"', .string),
+            .char => return self.quoted('\'', .char),
         }
+    }
+
+    fn quoted(self: *Self, quote: u8, kind: tokens.TokenKind) tokens.Token {
+        const start = self.cursor;
+        var bad_escape = false;
+
+        while (!self.isAtEnd() and self.cur() != quote) {
+            const c = self.cur();
+            if (c == '\n' and quote == '\'') break;
+
+            self.advance();
+
+            if (c == '\n') {
+                self.cur_line += 1;
+                self.cur_col = 1;
+            } else if (c == '\\') {
+                if (escapes.parse(self.source[self.cursor..])) |esc| {
+                    for (0..esc.len) |_| self.advance();
+                } else |_| {
+                    bad_escape = true;
+                    if (!self.isAtEnd() and self.cur() != '\n') self.advance();
+                }
+            }
+        }
+
+        if (self.isAtEnd() or self.cur() != quote) {
+            return self.errorToken(if (quote == '"')
+                "unterminated string literal"
+            else
+                "unterminated char literal");
+        }
+
+        const lexeme = self.source[start..self.cursor];
+        self.advance();
+
+        if (bad_escape) return self.errorToken("invalid escape sequence");
+
+        if (kind == .char) {
+            _ = escapes.decodeChar(lexeme) catch
+                return self.errorToken("char literal must hold exactly one character");
+        }
+
+        return self.newToken(kind, lexeme);
+    }
+
+    fn single(self: *Self, kind: tokens.TokenKind) tokens.Token {
+        const start = self.cursor;
+        self.advance();
+        return self.newToken(kind, self.source[start..self.cursor]);
+    }
+
+    fn maybeEq(self: *Self, plain: tokens.TokenKind, with_eq: tokens.TokenKind) tokens.Token {
+        const start = self.cursor;
+        self.advance();
+        if (self.cur() != '=') return self.newToken(plain, self.source[start..self.cursor]);
+        self.advance();
+        return self.newToken(with_eq, self.source[start..self.cursor]);
     }
 
     fn advance(self: *Self) void {
@@ -358,6 +318,7 @@ pub const IglotLexer = struct {
     }
 
     fn cur(self: *Self) u8 {
+        if (self.isAtEnd()) return 0;
         return self.source[self.cursor];
     }
 

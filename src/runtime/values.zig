@@ -8,6 +8,6 @@ pub const IglotValue = union(enum) {
 
     heap_ref: usize,
     builtin_ref: usize,
-    char: u8,
+    char: u21,
     null,
 };

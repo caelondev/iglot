@@ -52,6 +52,7 @@ pub fn exprNever(e: *const typed_ast.TypedExpr) bool {
         .float,
         .string,
         .module_ref,
+        .char,
         => return false,
 
         .block_expr => |b| return !b.yields,
@@ -145,6 +146,7 @@ pub fn exprCanBreak(e: *const typed_ast.TypedExpr) bool {
         .string,
         .double,
         .module_ref,
+        .char,
         => return false,
 
         .member => |m| return exprCanBreak(m.object),

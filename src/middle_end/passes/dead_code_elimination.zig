@@ -93,6 +93,7 @@ fn isPure(i: inst.Instruction) bool {
         .const_fn,
         .const_null,
         .const_string,
+        .const_char,
 
         // loads and moves
         .mov,

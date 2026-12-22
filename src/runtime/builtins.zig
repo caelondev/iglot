@@ -242,9 +242,7 @@ fn writeHeapValue(out: *std.Io.Writer, obj_heap: *ObjectHeap, obj: *Object, nest
     switch (obj.*) {
         .string => |s| {
             if (nested) {
-                try out.writeAll("\"");
-                try out.writeAll(s.bytes);
-                try out.writeAll("\"");
+                try out.print("\"{f}\"", .{std.zig.fmtString(s.bytes)});
                 return;
             }
             try out.writeAll(s.bytes);
@@ -336,7 +334,15 @@ fn writeValue(out: *std.Io.Writer, obj_heap: *ObjectHeap, v: IglotValue, nested:
         .func => |id| try out.print("<fn [{d}]>", .{id}),
         .builtin_ref => |ref| try out.print("<builtin fn [{d}]>", .{ref}),
         .null => try out.writeAll("null"),
-        .char => |c| try out.print("{c}", .{c}),
+        .char => |c| {
+            if (!nested) {
+                try out.print("{u}", .{c});
+            } else if (c < 0x80) {
+                try out.print("'{f}'", .{std.zig.fmtChar(c)});
+            } else {
+                try out.print("'{u}'", .{c});
+            }
+        },
         .heap_ref => |ref| {
             const val = obj_heap.resolveRef(ref);
             try writeHeapValue(out, obj_heap, val, nested);

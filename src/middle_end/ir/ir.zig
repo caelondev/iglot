@@ -319,6 +319,7 @@ pub const IglotIR = struct {
             .float => |*f| try lit.buildFloatLit(self, allocator, f, sema_type),
             .double => |*d| try lit.buildDoubleLit(self, allocator, d, sema_type),
             .string => |*s| try lit.buildStringLit(self, allocator, s, sema_type),
+            .char => |*c| try lit.buildCharLit(self, allocator, c, sema_type),
             .assignment => |*a| try buildAssignmentExpr(self, allocator, a),
             .identifier => |*i| (try self.resolveIdentifier(allocator, i, sema_type)).reg,
 

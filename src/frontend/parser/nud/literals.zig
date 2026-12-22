@@ -135,3 +135,12 @@ pub fn parseString(parser: *IglotParser, _: std.mem.Allocator) !?ast.Expression 
         .span = lit_raw.span,
     };
 }
+
+pub fn parseChar(parser: *IglotParser, _: std.mem.Allocator) !?ast.Expression {
+    const lit_raw = parser.cur_tok;
+    const char_expr: ast.CharExpression = .{ .value = lit_raw.lexeme };
+    return .{
+        .expr = .{ .char = char_expr },
+        .span = lit_raw.span,
+    };
+}

@@ -35,6 +35,7 @@ pub const TokenKind = enum {
     @"error",
 
     string,
+    char,
     float,
     integer,
     wideint,
