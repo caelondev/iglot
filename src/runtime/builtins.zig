@@ -343,8 +343,17 @@ fn writeValue(out: *std.Io.Writer, obj_heap: *ObjectHeap, v: IglotValue, nested:
 }
 
 fn writeFloat(out: *std.Io.Writer, x: anytype) std.Io.Writer.Error!void {
-    // {d} prints 3.0 as "3" which reads like an int, so patch whole floats
-    if (std.math.isFinite(x) and @floor(x) == x and @abs(x) < 1e15) {
+    const abs = @abs(x);
+
+    if (std.math.isFinite(x) and abs != 0 and (abs >= 1e15 or abs < 1e-6)) {
+        var buf: [64]u8 = undefined;
+        const s = std.fmt.bufPrint(&buf, "{e}", .{x}) catch unreachable;
+        const e = std.mem.findScalar(u8, s, 'e').?;
+
+        try out.writeAll(s[0 .. e + 1]);
+        if (s[e + 1] != '-') try out.writeByte('+');
+        try out.writeAll(s[e + 1 ..]);
+    } else if (std.math.isFinite(x) and @floor(x) == x) {
         try out.print("{d}.0", .{x});
     } else {
         try out.print("{d}", .{x});
