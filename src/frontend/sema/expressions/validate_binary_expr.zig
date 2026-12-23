@@ -42,6 +42,39 @@ pub fn validateBinaryExpr(
     const r_null = right.sem_type == .null;
     const null_cmp = is_eq and (l_null or r_null);
 
+    const l_char = left.sem_type == .char;
+    const r_char = right.sem_type == .char;
+    const l_ok = l_char or left.sem_type == .int;
+    const r_ok = r_char or right.sem_type == .int;
+
+    if (!is_or_else and (l_char or r_char) and l_ok and r_ok) {
+        const result: tt.SemaType = switch (b.operator) {
+            .equal_to,
+            .not_equal_to,
+            .less,
+            .greater,
+            .less_equal_to,
+            .greater_equal_to,
+            => .bool,
+
+            // char + int and int + char stay char, char + char is an int
+            .plus => if (l_char and r_char) .int else .char,
+            // only char - int stays char
+            .minus => if (l_char and !r_char) .char else .int,
+            .asterisk, .slash, .modulo => .int,
+
+            else => unreachable,
+        };
+
+        const node = try allocator.create(typed_ast.TypedExpr);
+        node.* = .{
+            .span = span,
+            .sem_type = result,
+            .kind = .{ .binary = .{ .left = left, .right = right, .operator = b.operator } },
+        };
+        return node;
+    }
+
     if (!is_or_else and !null_cmp and !left.sem_type.eql(right.sem_type)) {
         try sema.reportError(allocator, .{
             .span = Span.mergeFromSpans(b.left.span, b.right.span),

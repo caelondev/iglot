@@ -158,6 +158,7 @@ pub const Statement = struct {
         visibility_stmt: VisibilityStatement,
         while_stmt: WhileStatement,
         for_stmt: ForStatement,
+        impl_stmt: ImplStatement,
     },
 };
 
@@ -396,5 +397,23 @@ pub const ForStatement = struct {
     value: IdentifierExpression,
     iterable: ForIterable,
     body: *Statement,
+    span: tokens.Span,
+};
+
+pub const MethodDeclaration = struct {
+    // invariant: if kind == .instance, func.parameters[0] is `self :: target`,
+    // injected by the parser. sema and codegen rely on this.
+    func: FunctionDeclarationStatement,
+    kind: MethodKind,
+
+    pub const MethodKind = enum {
+        instance,
+        static,
+    };
+};
+
+pub const ImplStatement = struct {
+    target: TypeExpression,
+    methods: []MethodDeclaration,
     span: tokens.Span,
 };

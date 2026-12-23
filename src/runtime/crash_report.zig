@@ -163,6 +163,7 @@ pub fn classify(err: IglotRuntimeError) ErrorClass {
         error.IndexOutOfBounds,
         error.CharNotByte,
         error.InvalidUtf8,
+        error.InvalidChar,
         => .runtime,
 
         error.NoEntryPoint,
@@ -277,6 +278,7 @@ fn describeError(err: IglotRuntimeError) []const u8 {
         error.IndexOutOfBounds => "index out of bounds",
         error.CharNotByte => "the container can only hold a single byte of data",
         error.InvalidUtf8 => "string is not valid utf-8",
+        error.InvalidChar => "result is not a valid unicode codepoint",
 
         error.NoEntryPoint => "no entry point, the module has no `main`",
         error.InvalidEntryReturnType => "`main` must return void",

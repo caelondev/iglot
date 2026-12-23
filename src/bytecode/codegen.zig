@@ -146,6 +146,11 @@ pub const IglotCodegen = struct {
                 try self.emit(allocator, .rr(.ig_struct_get, try self.reg(ins.result.?), try self.reg(ins.operands[0])));
                 try self.emit(allocator, .i(.ig_extra, ins.data.field_index));
             },
+            .char_to_int, .int_to_char => try self.emit(allocator, .rr(
+                if (ins.op == .char_to_int) .ig_char_to_int else .ig_int_to_char,
+                try self.reg(ins.result.?),
+                try self.reg(ins.operands[0]),
+            )),
             .string_next => try self.emit(allocator, .rrr(
                 .ig_string_next,
                 try self.reg(ins.result.?),

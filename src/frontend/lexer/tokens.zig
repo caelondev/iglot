@@ -100,6 +100,7 @@ pub const TokenKind = enum {
     final,
     import,
     dyn,
+    impl,
 };
 
 /// A source location covering a token.
@@ -206,4 +207,5 @@ pub const keywords: std.StaticStringMap(TokenKind) = .initComptime(.{
     .{ "or_else", .or_else },
     .{ "loop", .loop },
     .{ "dyn", .dyn },
+    .{ "impl", .impl },
 });

@@ -21,6 +21,7 @@ pub const IglotRuntimeError = error{
     NullUnwrap,
     CharNotByte,
     InvalidUtf8,
+    InvalidChar,
 } || builtins.BuiltinIglotFunctionError || KitsuneError;
 
 pub const CallFrame = struct {
@@ -431,6 +432,14 @@ pub const IglotVM = struct {
                     self.regs.shrinkRetainingCapacity(frame.end);
                     regs = self.regs.items[frame.base..];
                     if (done.ret_reg != bc.no_reg) regs[done.ret_reg] = value;
+                },
+
+                .ig_char_to_int => regs[ins.a] = .{ .int = regs[ins.b].char },
+
+                .ig_int_to_char => {
+                    const v = regs[ins.b].int;
+                    if (v < 0 or v > 0x10FFFF or (v >= 0xD800 and v <= 0xDFFF)) return error.InvalidChar;
+                    regs[ins.a] = .{ .char = @intCast(v) };
                 },
 
                 .ig_nop => {},

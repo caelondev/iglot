@@ -82,58 +82,60 @@ pub const IglotOpcode = enum(u8) {
     ig_ne_null = 0xA7,
     ig_null_unwrap = 0xA8,
 
-    // 0xB0 data movement
-    ig_mov = 0xB0,
-    ig_load_global = 0xB1,
-    ig_store_global = 0xB2,
-    ig_load_fn = 0xB3,
-    ig_load_param = 0xB4,
-    ig_load_builtin_fn = 0xB5,
+    // 0xB0 casts
+    ig_char_to_int = 0xB0,
+    ig_int_to_char = 0xB1, // errors on an invalid codepoint
 
-    // 0xC0 constants
-    ig_const_i = 0xC0,
-    ig_const_w = 0xC1,
-    ig_const_f = 0xC2,
-    ig_const_d = 0xC3,
-    ig_const_str = 0xC4,
-    ig_const_char = 0xC5,
-    ig_const_bool = 0xC6,
-    ig_const_fn = 0xC7,
-    ig_const_null = 0xC8,
+    // 0xC0 data movement
+    ig_mov = 0xC0,
+    ig_load_global = 0xC1,
+    ig_store_global = 0xC2,
+    ig_load_fn = 0xC3,
+    ig_load_param = 0xC4,
+    ig_load_builtin_fn = 0xC5,
 
-    // 0xD0 control flow and calls
-    ig_jmp = 0xD0,
-    ig_jmp_if = 0xD1,
-    ig_jmp_ifnot = 0xD2,
-    ig_ret = 0xD3,
-    ig_ret_void = 0xD4,
+    // 0xD0 constants
+    ig_const_i = 0xD0,
+    ig_const_w = 0xD1,
+    ig_const_f = 0xD2,
+    ig_const_d = 0xD3,
+    ig_const_str = 0xD4,
+    ig_const_char = 0xD5,
+    ig_const_bool = 0xD6,
+    ig_const_fn = 0xD7,
+    ig_const_null = 0xD8,
+
+    // 0xE0 control flow and calls
+    ig_jmp = 0xE0,
+    ig_jmp_if = 0xE1,
+    ig_jmp_ifnot = 0xE2,
+    ig_ret = 0xE3,
+    ig_ret_void = 0xE4,
 
     //   ig_call  a = window start: function id in r[a], arguments in r[a+1 .. r[a+b]]
     //            b = argument count
     //            c = caller register that receives the result (no_reg for void)
     //   the callee's frame starts at r[a+1], so its r0 is argument 0
-    ig_call = 0xD5,
+    ig_call = 0xE5,
 
     //   ig_call_builtin  a = window start: r[a] unused, arguments in r[a+1 ..]
     //            b = builtin id (index into builtins.table, NOT an arg count)
     //            c = caller register that receives the result (no_reg for void)
     //            arg count comes from the table entry, not the instruction
-    ig_call_builtin = 0xD6,
+    ig_call_builtin = 0xE6,
 
-    // 0xE0 aggregates
-    ig_array_pack = 0xE0,
-    ig_array_get = 0xE1,
-    ig_array_set = 0xE2,
+    // 0xF0 aggregates
+    ig_array_pack = 0xF0,
+    ig_array_get = 0xF1,
+    ig_array_set = 0xF2,
 
-    ig_struct_pack = 0xE3,
-    ig_struct_get = 0xE4,
-    ig_struct_set = 0xE5,
+    ig_struct_pack = 0xF3,
+    ig_struct_get = 0xF4,
+    ig_struct_set = 0xF5,
 
-    ig_dyn_array_pack = 0xE6,
-    ig_dyn_array_get = 0xE7,
-    ig_dyn_array_set = 0xE8,
-
-    // 0xF0 reserved for future use
+    ig_dyn_array_pack = 0xF6,
+    ig_dyn_array_get = 0xF7,
+    ig_dyn_array_set = 0xF8,
 
     // payload word for the previous instruction, never dispatched
     ig_extra = 0xFE,
@@ -298,6 +300,8 @@ pub fn format(op: IglotOpcode) OperandFormat {
         .ig_string_get,
         .ig_string_set,
         .ig_string_next,
+        .ig_char_to_int,
+        .ig_int_to_char,
         => .rrr,
 
         .ig_load_global,

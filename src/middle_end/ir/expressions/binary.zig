@@ -1,5 +1,6 @@
 const std = @import("std");
 const typed_ast = @import("../../../frontend/sema/typed_ast.zig");
+const SemaType = @import("../../../frontend/sema/type_table.zig").SemaType;
 const TokenKind = @import("../../../frontend/lexer/tokens.zig").TokenKind;
 const inst = @import("../instruction.zig");
 const IglotIR = @import("../ir.zig").IglotIR;
@@ -16,18 +17,51 @@ pub fn buildBinaryExpr(
     }
 
     const op = tokenToOpcode(b.operator);
-    const left_ref = try ir.buildExpression(allocator, b.left) orelse return null;
-    const right_ref = try ir.buildExpression(allocator, b.right) orelse return null;
-    const dest = ir.current_fn.newVReg();
+    var left_ref = try ir.buildExpression(allocator, b.left) orelse return null;
+    var right_ref = try ir.buildExpression(allocator, b.right) orelse return null;
 
+    const l_char = b.left.sem_type == .char;
+    const r_char = b.right.sem_type == .char;
+    const has_char = l_char or r_char;
+
+    // chars run on the int ops
+    if (l_char) left_ref = try convert(ir, allocator, .char_to_int, left_ref, .int);
+    if (r_char) right_ref = try convert(ir, allocator, .char_to_int, right_ref, .int);
+
+    const dest = ir.current_fn.newVReg();
     try ir.emit(allocator, .{
         .op = op,
-        .sema_type = b.left.sem_type,
+        .sema_type = if (has_char) .int else b.left.sem_type,
         .operands = try allocator.dupe(inst.VReg, &.{ left_ref, right_ref }),
         .result = dest,
         .data = .none,
     });
 
+    const char_result = switch (b.operator) {
+        .plus => l_char != r_char,
+        .minus => l_char and !r_char,
+        else => false,
+    };
+    if (char_result) return try convert(ir, allocator, .int_to_char, dest, .char);
+
+    return dest;
+}
+
+fn convert(
+    ir: *IglotIR,
+    allocator: std.mem.Allocator,
+    op: inst.Opcode,
+    src: inst.VReg,
+    sema_type: SemaType,
+) !inst.VReg {
+    const dest = ir.current_fn.newVReg();
+    try ir.emit(allocator, .{
+        .op = op,
+        .sema_type = sema_type,
+        .operands = try allocator.dupe(inst.VReg, &.{src}),
+        .result = dest,
+        .data = .none,
+    });
     return dest;
 }
 

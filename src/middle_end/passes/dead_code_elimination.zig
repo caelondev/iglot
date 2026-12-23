@@ -133,6 +133,8 @@ fn isPure(i: inst.Instruction) bool {
         .unwrap_null,
         .string_get,
         .string_next,
+        .char_to_int,
+        .int_to_char,
 
         // writes
         .array_set,

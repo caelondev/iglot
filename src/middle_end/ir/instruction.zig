@@ -81,6 +81,11 @@ pub const Opcode = enum {
     const_fn,
     const_null,
 
+    // casts
+    // TODO: maybe implement a general purpose caster
+    char_to_int,
+    int_to_char,
+
     @"unreachable",
 };
 

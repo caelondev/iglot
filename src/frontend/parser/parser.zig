@@ -224,6 +224,10 @@ pub const statements = [_]Statement{
         .token_kind = .@"for",
         .callback = @import("statements/for_stmt.zig").parseForStatement,
     },
+    .{
+        .token_kind = .impl,
+        .callback = @import("statements/impl_statement.zig").parseImplStatement,
+    },
 };
 
 pub const IglotParser = struct {
