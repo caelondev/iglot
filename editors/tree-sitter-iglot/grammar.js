@@ -34,8 +34,8 @@ const BINARY_OPS = [
   ["*", PREC.multiplicative],
   ["/", PREC.multiplicative],
   ["%", PREC.multiplicative],
-  ["and", PREC.or],
-  ["or", PREC.and],
+  ["and", PREC.and],
+  ["or", PREC.or],
 ];
 
 /**
@@ -81,6 +81,7 @@ export default grammar({
       $.function_decl,
       $.struct_decl,
       $.variable_decl,
+      $.impl_decl,
       $.public_visibility,
     ),
     function_decl: $ => seq(
@@ -108,6 +109,31 @@ export default grammar({
       "}",
     )),
 
+    impl_decl: $ => seq(
+      "impl",
+      field("target", $._type),
+      ":",
+      choice(
+        field("body", $.impl_block), // impl T: { ... }
+        $.method_decl,               // impl T:name(...) ret: body
+      ),
+    ),
+    impl_block: $ => seq("{", repeat($.method_decl), "}"),
+
+    method_decl: $ => seq(
+      field("name", $.identifier),
+      optional($.generic_param), // parsed so sema can reject it with a real error
+      "(",
+      field("parameters", optional($.method_params)),
+      ")",
+      field("return_type", $._type),
+      field("body", $.block),
+    ),
+    method_params: $ => choice(
+      seq($.self, optional(seq(",", optional(commaSep1($.parameter))))),
+      commaSep1($.parameter),
+    ),
+    self: $ => "self",
     struct_decl: $ => seq("struct", $.identifier, $.type_block),
     type_decl: $ => seq(
       field("name", $.identifier),
@@ -219,6 +245,7 @@ export default grammar({
       $.bare_brace,
       $.index,
       $.member,
+      $.self,
       $.assign,
       $.break_expr,
       $.continue_expr,

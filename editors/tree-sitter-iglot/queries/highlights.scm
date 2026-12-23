@@ -19,6 +19,9 @@
 "for" @keyword.special
 "while" @keyword.special
 "in" @keyword.special
+"impl" @keyword
+
+(self) @variable.builtin
 (break_expr) @keyword.special
 (continue_expr) @keyword.special
 
@@ -57,6 +60,7 @@
 "!=" @punctuation
 "=>" @punctuation
 (tag) @punctuation
+
 
 ; primitives
 (boolean) @boolean
@@ -110,6 +114,11 @@
 
 (member
   property: (identifier) @property)
+
+(method_decl name: (identifier) @function.method)
+
+; x.foo(...)
+(call callee: (member property: (identifier) @function.method.call))
 
 ; decls
 (function_decl

@@ -116,6 +116,10 @@
           "named": true
         },
         {
+          "type": "self",
+          "named": true
+        },
+        {
           "type": "string",
           "named": true
         },
@@ -215,6 +219,10 @@
             "named": true
           },
           {
+            "type": "self",
+            "named": true
+          },
+          {
             "type": "string",
             "named": true
           }
@@ -302,6 +310,10 @@
           },
           {
             "type": "return_expr",
+            "named": true
+          },
+          {
+            "type": "self",
             "named": true
           },
           {
@@ -405,6 +417,10 @@
           "named": true
         },
         {
+          "type": "self",
+          "named": true
+        },
+        {
           "type": "string",
           "named": true
         }
@@ -497,6 +513,10 @@
           },
           {
             "type": "return_expr",
+            "named": true
+          },
+          {
+            "type": "self",
             "named": true
           },
           {
@@ -649,6 +669,10 @@
           },
           {
             "type": "return_expr",
+            "named": true
+          },
+          {
+            "type": "self",
             "named": true
           },
           {
@@ -822,6 +846,10 @@
           "named": true
         },
         {
+          "type": "self",
+          "named": true
+        },
+        {
           "type": "string",
           "named": true
         },
@@ -921,6 +949,10 @@
             "named": true
           },
           {
+            "type": "self",
+            "named": true
+          },
+          {
             "type": "string",
             "named": true
           }
@@ -1009,6 +1041,10 @@
         },
         {
           "type": "return_expr",
+          "named": true
+        },
+        {
+          "type": "self",
           "named": true
         },
         {
@@ -1208,6 +1244,10 @@
             "named": true
           },
           {
+            "type": "self",
+            "named": true
+          },
+          {
             "type": "string",
             "named": true
           }
@@ -1311,6 +1351,10 @@
           },
           {
             "type": "return_expr",
+            "named": true
+          },
+          {
+            "type": "self",
             "named": true
           },
           {
@@ -1474,6 +1518,10 @@
         },
         {
           "type": "return_expr",
+          "named": true
+        },
+        {
+          "type": "self",
           "named": true
         },
         {
@@ -1715,6 +1763,10 @@
             "named": true
           },
           {
+            "type": "self",
+            "named": true
+          },
+          {
             "type": "string",
             "named": true
           }
@@ -1833,6 +1885,10 @@
         },
         {
           "type": "return_expr",
+          "named": true
+        },
+        {
+          "type": "self",
           "named": true
         },
         {
@@ -1955,6 +2011,10 @@
           "named": true
         },
         {
+          "type": "self",
+          "named": true
+        },
+        {
           "type": "string",
           "named": true
         },
@@ -1968,6 +2028,85 @@
         },
         {
           "type": "while_stmt",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "impl_block",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "method_decl",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "impl_decl",
+    "named": true,
+    "fields": {
+      "body": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "impl_block",
+            "named": true
+          }
+        ]
+      },
+      "target": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "array",
+            "named": true
+          },
+          {
+            "type": "constant",
+            "named": true
+          },
+          {
+            "type": "final",
+            "named": true
+          },
+          {
+            "type": "function_type",
+            "named": true
+          },
+          {
+            "type": "module_member",
+            "named": true
+          },
+          {
+            "type": "nullable",
+            "named": true
+          },
+          {
+            "type": "primitive_type",
+            "named": true
+          },
+          {
+            "type": "type_identifier",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": false,
+      "required": false,
+      "types": [
+        {
+          "type": "method_decl",
           "named": true
         }
       ]
@@ -2114,6 +2253,10 @@
             "named": true
           },
           {
+            "type": "self",
+            "named": true
+          },
+          {
             "type": "string",
             "named": true
           }
@@ -2201,6 +2344,10 @@
           },
           {
             "type": "return_expr",
+            "named": true
+          },
+          {
+            "type": "self",
             "named": true
           },
           {
@@ -2315,6 +2462,10 @@
             "named": true
           },
           {
+            "type": "self",
+            "named": true
+          },
+          {
             "type": "string",
             "named": true
           }
@@ -2330,6 +2481,109 @@
           }
         ]
       }
+    }
+  },
+  {
+    "type": "method_decl",
+    "named": true,
+    "fields": {
+      "body": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "block",
+            "named": true
+          }
+        ]
+      },
+      "name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "parameters": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "method_params",
+            "named": true
+          }
+        ]
+      },
+      "return_type": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "array",
+            "named": true
+          },
+          {
+            "type": "constant",
+            "named": true
+          },
+          {
+            "type": "final",
+            "named": true
+          },
+          {
+            "type": "function_type",
+            "named": true
+          },
+          {
+            "type": "module_member",
+            "named": true
+          },
+          {
+            "type": "nullable",
+            "named": true
+          },
+          {
+            "type": "primitive_type",
+            "named": true
+          },
+          {
+            "type": "type_identifier",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": false,
+      "required": false,
+      "types": [
+        {
+          "type": "generic_param",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "method_params",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "parameter",
+          "named": true
+        },
+        {
+          "type": "self",
+          "named": true
+        }
+      ]
     }
   },
   {
@@ -2618,6 +2872,10 @@
           "named": true
         },
         {
+          "type": "self",
+          "named": true
+        },
+        {
           "type": "string",
           "named": true
         }
@@ -2634,6 +2892,10 @@
       "types": [
         {
           "type": "function_decl",
+          "named": true
+        },
+        {
+          "type": "impl_decl",
           "named": true
         },
         {
@@ -2740,6 +3002,10 @@
           "named": true
         },
         {
+          "type": "self",
+          "named": true
+        },
+        {
           "type": "string",
           "named": true
         }
@@ -2835,6 +3101,10 @@
             "named": true
           },
           {
+            "type": "self",
+            "named": true
+          },
+          {
             "type": "string",
             "named": true
           }
@@ -2853,6 +3123,10 @@
       "types": [
         {
           "type": "function_decl",
+          "named": true
+        },
+        {
+          "type": "impl_decl",
           "named": true
         },
         {
@@ -3024,6 +3298,10 @@
             "named": true
           },
           {
+            "type": "self",
+            "named": true
+          },
+          {
             "type": "string",
             "named": true
           }
@@ -3115,6 +3393,10 @@
           },
           {
             "type": "return_expr",
+            "named": true
+          },
+          {
+            "type": "self",
             "named": true
           },
           {
@@ -3211,6 +3493,10 @@
         },
         {
           "type": "return_expr",
+          "named": true
+        },
+        {
+          "type": "self",
           "named": true
         },
         {
@@ -3430,6 +3716,10 @@
             "named": true
           },
           {
+            "type": "self",
+            "named": true
+          },
+          {
             "type": "string",
             "named": true
           }
@@ -3543,6 +3833,10 @@
         },
         {
           "type": "return_expr",
+          "named": true
+        },
+        {
+          "type": "self",
           "named": true
         },
         {
@@ -3754,6 +4048,10 @@
     "named": false
   },
   {
+    "type": "impl",
+    "named": false
+  },
+  {
     "type": "import",
     "named": false
   },
@@ -3800,6 +4098,10 @@
   {
     "type": "return",
     "named": false
+  },
+  {
+    "type": "self",
+    "named": true
   },
   {
     "type": "string",
