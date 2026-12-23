@@ -1,52 +1,60 @@
 module main;
 
-struct Person: {
-    name :: string,
-    age :: int,
+struct Config: {
+  host :: string,
+  port :: int,
+  debug :: bool,
+  timeout :: int,
 }
 
-fn main() void: {}
+struct ConfigBuilder: {
+  config :: Config,
+}
 
-impl int: {
-  add(self, y :: int) int: {
-      return self + y;
+impl ConfigBuilder: {
+  newConfig() ConfigBuilder: {
+    return {
+      .config = {
+          .host = "",
+          .port = 0,
+          .debug = false,
+          .timeout = 0,
+        },
+    };
   }
-  mul(self, y :: int) int: {
-      return self * y;
+
+  setHost(self, host :: string) ConfigBuilder: {
+    self.config.host = host;
+    return self;
+  }
+
+  setPort(self, port :: int) ConfigBuilder: {
+    self.config.port = port;
+    return self;
+  }
+
+  setDebug(self, debug :: bool) ConfigBuilder: {
+    self.config.debug = debug;
+    return self;
+  }
+
+  setTimeout(self, timeout :: int) ConfigBuilder: {
+    self.config.timeout = timeout;
+    return self;
+  }
+
+  build(self) Config: {
+    return self.config;
   }
 }
 
-impl Person:greet(self) void: {
-  println#({ "Hello, I'm", self.name, ". ", self.age, "years old" });
-}
+fn main() void: {
+  cb ::= ConfigBuilder.newConfig();
+  config ::= cb.setHost("127.0.0.1")
+    .setPort(6969)
+    .setDebug(true)
+    .setTimeout(5000)
+    .build();
 
-impl string:shout(self) string: {
-  return self;
-}
-
-impl Person: {
-  birthday(self) void: {
-      self.age = self.age + 1;
-  }
-  legal_age() int: {
-      return 18;
-  }
-}
-
-impl Person:default_age() int: {
-  return 0;
-}
-
-
-impl int: {
-  sub(self, y :: int) int: {
-      return self - y;
-  }
-}
-
-impl int:is_even(self) bool: {
-  if self % 2 == 0: {
-      return true;
-  }
-  return false;
+  println#({ config });
 }

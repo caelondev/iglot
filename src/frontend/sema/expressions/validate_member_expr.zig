@@ -12,6 +12,12 @@ pub fn validateMemberExpr(
     m: *const ast.MemberExpression,
     span: Span,
 ) anyerror!?*typed_ast.TypedExpr {
+    switch (try sema.resolveTypeMember(allocator, m, span)) {
+        .not_type => {},
+        .failed => return null,
+        .ok => |node| return node,
+    }
+
     const obj = try sema.validateExpression(allocator, m.object, m.object.span, null) orelse return null;
     const place: typed_ast.Place = switch (obj.place) {
         .value => .value,

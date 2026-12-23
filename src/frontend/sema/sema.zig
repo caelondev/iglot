@@ -652,7 +652,7 @@ pub const IglotSemanticAnalyzer = struct {
         };
     }
 
-    fn mangleMethod(self: *Self, allocator: std.mem.Allocator, target: tt.SemaType, name: []const u8) ![]const u8 {
+    pub fn mangleMethod(self: *Self, allocator: std.mem.Allocator, target: tt.SemaType, name: []const u8) ![]const u8 {
         return switch (target) {
             .@"struct" => |s| try allocator.print("{s}.{f}@{s}", .{ self.modules.get(s.module_id).?.name, target, name }),
 
@@ -1091,6 +1091,59 @@ pub const IglotSemanticAnalyzer = struct {
         }
 
         return .int;
+    }
+
+    const TypeAccess = union(enum) {
+        failed,
+        not_type,
+        ok: *typed_ast.TypedExpr,
+    };
+
+    pub fn resolveTypeByName(sema: *IglotSemanticAnalyzer, name: []const u8) ?tt.SemaType {
+        if (tt.builtin_type_map.get(name)) |t| return t;
+        if (sema.type_table.lookupType(name)) |t| return t.sem_type;
+        return null;
+    }
+    pub fn resolveTypeMember(
+        sema: *IglotSemanticAnalyzer,
+        allocator: std.mem.Allocator,
+        m: *const ast.MemberExpression,
+        span: Span,
+    ) !TypeAccess {
+        if (m.object.expr != .identifier) return .not_type;
+        const type_name = m.object.expr.identifier.value;
+
+        if (sema.type_table.lookupIdentifier(type_name) != null) return .not_type;
+        if (sema.imports.contains(type_name)) return .not_type;
+
+        const prop = switch (m.property) {
+            .ident => |p| p,
+            .null_unwrap => return .not_type,
+        };
+
+        const target = sema.resolveTypeByName(type_name) orelse return .not_type;
+        const mangled = try sema.mangleMethod(allocator, target, prop.value);
+        const info = sema.methods.get(mangled) orelse {
+            try sema.reportError(allocator, .{
+                .span = prop.span,
+                .kind = .{ .UnknownMethod = .{ .sem_type = target, .name = prop.value } },
+            });
+
+            return .failed;
+        };
+
+        const entry = info.module.values.get(info.mangled_name).?;
+        const node = try allocator.create(typed_ast.TypedExpr);
+        node.* = .{
+            .span = span,
+            .sem_type = entry.sem_type,
+            .place = .value,
+            .kind = .{ .module_ref = .{
+                .module_id = info.module.id,
+                .name = info.mangled_name,
+            } },
+        };
+        return .{ .ok = node };
     }
 
     pub fn resolveModuleMember(self: *Self, allocator: std.mem.Allocator, m: *const ast.MemberExpression, span: Span) !ModuleAccess {

@@ -139,6 +139,8 @@ pub const IglotDiagnostic = struct {
         DuplicateMethod: struct { type_name: []const u8, name: []const u8 },
         MethodShadowsField: struct { struct_name: []const u8, name: []const u8 },
         ImplGenericsUnsupported,
+        UnknownMethod: struct { sem_type: SemaType, name: []const u8 },
+        StaticMethodOnValue: struct { name: []const u8 },
 
         pub fn toMessage(self: Kind, writer: *std.Io.Writer) !void {
             switch (self) {
@@ -262,6 +264,8 @@ pub const IglotDiagnostic = struct {
                 .DuplicateMethod => |d| try writer.print("type \"{s}\" already has a method \"{s}\"", .{ d.type_name, d.name }),
                 .MethodShadowsField => |m| try writer.print("struct \"{s}\" already has a field \"{s}\"", .{ m.struct_name, m.name }),
                 .ImplGenericsUnsupported => try writer.writeAll("generic methods are not supported yet"),
+                .UnknownMethod => |u| try writer.print("type \"{f}\" has no method \"{s}\"", .{ u.sem_type, u.name }),
+                .StaticMethodOnValue => |s| try writer.print("\"{s}\" is a static method and cannot be called on a value", .{s.name}),
             }
         }
     };
