@@ -56,5 +56,5 @@ fn main() void: {
     .setTimeout(5000)
     .build();
 
-  println#({ config });
+  print#({ config, '\n' });
 }

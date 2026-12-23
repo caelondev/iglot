@@ -62,7 +62,6 @@ var DOUBLE_TYPE: SemaType = .double;
 
 pub const table = [_]Builtin{
     .{ .name = "print", .params = &.{UNBOUNDED_ARRAY_ANY}, .ret_type = .void, .func = &print },
-    .{ .name = "println", .params = &.{UNBOUNDED_ARRAY_ANY}, .ret_type = .void, .func = &println },
     .{ .name = "prompt", .params = &.{.string}, .ret_type = .string, .func = &prompt },
     .{ .name = "parse_to_int", .params = &.{.string}, .ret_type = .{ .nullable = &INT_TYPE }, .func = &parse_to_int },
     .{ .name = "parse_to_wideint", .params = &.{.string}, .ret_type = .{ .nullable = &WIDEINT_TYPE }, .func = &parse_to_wideint },
@@ -112,12 +111,6 @@ const unit: IglotValue = .{ .int = 0 };
 
 fn print(vm: *IglotVM, ctx: *Context, args: []const IglotValue) BuiltinIglotFunctionError!IglotValue {
     try writeArgs(ctx.out, &vm.object_heap, args[0]);
-    return unit;
-}
-
-fn println(vm: *IglotVM, ctx: *Context, args: []const IglotValue) BuiltinIglotFunctionError!IglotValue {
-    try writeArgs(ctx.out, &vm.object_heap, args[0]);
-    try ctx.out.writeByte('\n');
     return unit;
 }
 
@@ -232,8 +225,7 @@ fn writeArgs(out: *std.Io.Writer, obj_heap: *ObjectHeap, args_value: IglotValue)
     const obj = obj_heap.resolveRef(args_value.heap_ref);
     const elems: []IglotValue = if (obj.* == .array) obj.array.elements else obj.dynamic_array.elements;
 
-    for (elems, 0..) |value, i| {
-        if (i != 0) try out.writeAll(" ");
+    for (elems) |value| {
         try writeValue(out, obj_heap, value, false);
     }
 }

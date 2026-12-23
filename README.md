@@ -40,7 +40,7 @@ zig build -Doptimize=ReleaseFast
 module main;
 
 fn main() void: {
-  println#({ "Hello, World!" });
+  print#({ "Hello, World!\n" });
 }
 ```
 
@@ -56,7 +56,7 @@ fn fib(n :: int) int: {
 
 fn main() void: {
   value ::= fib(20);
-  println#({ value });
+  print#({ value, '\n' });
 }
 ```
 

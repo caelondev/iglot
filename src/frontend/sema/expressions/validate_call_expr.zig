@@ -33,7 +33,11 @@ pub fn validateCallExpr(
     // `x.foo(...)` where foo is an impl method: the receiver (x) becomes arg 0
     var receiver: ?*typed_ast.TypedExpr = null;
     const resolved = switch (try resolveMethodCallee(sema, allocator, c)) {
-        .not_method => try resolveCallee(sema, allocator, c),
+        .not_method => blk: {
+            const cl = try resolveCallee(sema, allocator, c);
+            if (cl.callee.sem_type == .err) return null;
+            break :blk cl;
+        },
         .failed => return null,
         .ok => |mc| blk: {
             receiver = mc.receiver;
@@ -49,6 +53,8 @@ pub fn validateCallExpr(
             .span = span,
             .kind = .{ .NonCallableCallee = .{ .callee_type = callee_type } },
         });
+
+        return null;
     }
 
     // params the user writes exclude `self`, so arity errors stay in user terms
