@@ -8,6 +8,16 @@ const Precedence = @import("../precedence.zig").Precedence;
 const tokens = @import("../../lexer/tokens.zig");
 const Span = tokens.Span;
 
+pub const ParsedParameters = struct {
+    items: []ast.FunctionParameter,
+    has_self: bool,
+};
+
+pub const ReturnAndBody = struct {
+    return_type: ast.TypeExpression,
+    body: ast.BlockStatement,
+};
+
 pub fn parseFunctionDeclarationStatement(
     parser: *IglotParser,
     allocator: std.mem.Allocator,
@@ -29,12 +39,33 @@ pub fn parseFunctionDeclarationStatement(
         return null;
     }
 
-    const fn_params = try parseFunctionParameters(parser, allocator) orelse {
+    const fn_params = try parseFunctionParameters(parser, allocator, null) orelse {
         parser.skipMalformedBody();
         return null;
     };
-    const fn_end_params_span = parser.cur_tok.span; // cur = ')'
+    const fn_end_params_span = parser.cur_tok.span;
 
+    const tail = try parseReturnTypeAndBody(parser, allocator) orelse return null;
+
+    return .{
+        .span = Span.mergeFromSpans(keyword.span, tail.body.span),
+        .kind = .{
+            .function_decl = .{
+                .identifier = .{ .value = fn_name.lexeme, .span = fn_name.span },
+                .generics = fn_generics,
+                .return_type = tail.return_type,
+                .parameters = fn_params.items,
+                .body = tail.body,
+                .span = Span.mergeFromSpans(keyword.span, fn_end_params_span),
+            },
+        },
+    };
+}
+
+pub fn parseReturnTypeAndBody(
+    parser: *IglotParser,
+    allocator: std.mem.Allocator,
+) !?ReturnAndBody {
     if (parser.peekIs(.left_brace)) {
         try parser.reportError(allocator, .{
             .span = parser.cur_tok.span,
@@ -54,69 +85,40 @@ pub fn parseFunctionDeclarationStatement(
     if (!try parser.expectPeek(allocator, .colon)) return null;
     const body = try parseBlockStatement(parser, allocator) orelse return null;
 
-    return .{
-        .span = Span.mergeFromSpans(keyword.span, body.span),
-        .kind = .{
-            .function_decl = .{
-                .identifier = .{ .value = fn_name.lexeme, .span = fn_name.span },
-                .generics = fn_generics,
-                .return_type = return_type,
-                .parameters = fn_params,
-                .body = body,
-                .span = Span.mergeFromSpans(keyword.span, fn_end_params_span),
-            },
-        },
-    };
+    return .{ .return_type = return_type, .body = body };
 }
 
-fn parseFunctionGenerics(
+pub fn parseFunctionParameters(
     parser: *IglotParser,
     allocator: std.mem.Allocator,
-) !?[]ast.IdentifierExpression {
-    var generics: std.ArrayList(ast.IdentifierExpression) = .empty;
-
-    if (!parser.peekIs(.left_bracket)) {
-        return try generics.toOwnedSlice(allocator);
-    }
-
-    parser.nextToken(); // cur = '['
-    const open = parser.cur_tok;
-
-    if (parser.peekIs(.right_bracket)) {
-        try parser.reportError(allocator, .{
-            .span = Span.mergeFromSpans(open.span, parser.peek_tok.span),
-            .severity = .err,
-            .kind = .EmptyTypeParameters,
-        });
-        return null;
-    }
-
-    while (true) {
-        if (!try parser.expectPeek(allocator, .identifier)) return null;
-        try generics.append(allocator, .{
-            .value = parser.cur_tok.lexeme,
-            .span = parser.cur_tok.span,
-        });
-
-        if (!parser.peekIs(.comma)) break;
-        parser.nextToken(); // cur = comma
-        if (parser.peekIs(.right_bracket)) break; // trailing comma
-    }
-
-    if (!try parser.expectPeek(allocator, .right_bracket)) return null;
-
-    return try generics.toOwnedSlice(allocator);
-}
-
-fn parseFunctionParameters(
-    parser: *IglotParser,
-    allocator: std.mem.Allocator,
-) !?[]ast.FunctionParameter {
+    self_type: ?ast.TypeExpression,
+) !?ParsedParameters {
     var params: std.ArrayList(ast.FunctionParameter) = .empty;
+    var has_self = false;
 
+    if (self_type) |target| {
+        if (parser.peekIs(.identifier) and std.mem.eql(u8, parser.peek_tok.lexeme, "self")) {
+            parser.nextToken();
+            has_self = true;
+            try params.append(allocator, .{
+                .span = parser.cur_tok.span,
+                .identifier = .{ .value = parser.cur_tok.lexeme, .span = parser.cur_tok.span },
+                .param_type = target,
+            });
+
+            if (parser.peekIs(.comma)) {
+                parser.nextToken();
+            } else {
+                if (!try parser.expectPeek(allocator, .right_parenthesis)) return null;
+                return .{ .items = try params.toOwnedSlice(allocator), .has_self = true };
+            }
+        }
+    }
+
+    // `()` or `(self,)`
     if (parser.peek_tok.kind == .right_parenthesis) {
         parser.nextToken();
-        return try params.toOwnedSlice(allocator);
+        return .{ .items = try params.toOwnedSlice(allocator), .has_self = has_self };
     }
 
     while (true) {
@@ -140,5 +142,44 @@ fn parseFunctionParameters(
 
     if (!try parser.expectPeek(allocator, .right_parenthesis)) return null;
 
-    return try params.toOwnedSlice(allocator);
+    return .{ .items = try params.toOwnedSlice(allocator), .has_self = has_self };
+}
+
+pub fn parseFunctionGenerics(
+    parser: *IglotParser,
+    allocator: std.mem.Allocator,
+) !?[]ast.IdentifierExpression {
+    var generics: std.ArrayList(ast.IdentifierExpression) = .empty;
+
+    if (!parser.peekIs(.left_bracket)) {
+        return try generics.toOwnedSlice(allocator);
+    }
+
+    parser.nextToken();
+    const open = parser.cur_tok;
+
+    if (parser.peekIs(.right_bracket)) {
+        try parser.reportError(allocator, .{
+            .span = Span.mergeFromSpans(open.span, parser.peek_tok.span),
+            .severity = .err,
+            .kind = .EmptyTypeParameters,
+        });
+        return null;
+    }
+
+    while (true) {
+        if (!try parser.expectPeek(allocator, .identifier)) return null;
+        try generics.append(allocator, .{
+            .value = parser.cur_tok.lexeme,
+            .span = parser.cur_tok.span,
+        });
+
+        if (!parser.peekIs(.comma)) break;
+        parser.nextToken();
+        if (parser.peekIs(.right_bracket)) break;
+    }
+
+    if (!try parser.expectPeek(allocator, .right_bracket)) return null;
+
+    return try generics.toOwnedSlice(allocator);
 }

@@ -1,91 +1,51 @@
 module main;
 
-fn identity[T](a :: T) T: {
-  return a;
+struct Person: {
+    name :: string,
+    age :: int,
 }
 
-fn get_char() char: {
-  return 'z';
+impl int: {
+  add(self, y :: int) int: {
+      return self + y;
+  }
+  mul(self, y :: int) int: {
+      return self * y;
+  }
 }
 
-fn main() void: {
-  -- plain chars
-  println#({ 'a', 'Z', '0', ' ', '"' });
+impl Person:greet(self) void: {
+  println#({ "Hello, I'm", self.name, ". ", self.age, "years old" });
+}
 
-  -- escapes
-  println#({ '\n' });
-  println#({ '\t' });
-  println#({ '\r' });
-  println#({ '\0' });
-  println#({ '\\' });
-  println#({ '\'' });
-  println#({ '\a' });
-  println#({ '\b' });
-  println#({ '\f' });
-  println#({ '\v' });
+impl string:shout(self) string: {
+  return self;
+}
 
-  -- hex and unicode
-  println#({ '\x41', '\x7A' });
-  println#({ 'é', '🦊' });
-  println#({ '\u{1F98A}' });
-  println#({ '\u{10FFFF}' });
-
-  -- strings
-  println#({ "" });
-  println#({ "hello" });
-  println#({ "line one\nline two" });
-  println#({ "col1\tcol2\tcol3" });
-  println#({ "quote: \" backslash: \\ single: '" });
-  println#({ "overwritten\rOVER" });
-  println#({ "hex: \x48\x69" });
-  println#({ "unicode: \u{1F98A} é 日本語" });
-  println#({ "-- not a comment" });
-
-  -- ansi
-  println#({ "\e[31mred\e[0m" });
-  println#({ "\e[1;32mbold green\e[0m" });
-  println#({ "\x1b[4;34munderlined blue\x1b[0m" });
-  println#({ "\e[38;2;255;140;0mtruecolor orange\e[0m" });
-
-  -- mixed
-  println#({ 123, 3.14, true, false, 'c', "str" });
-
-  -- variables and calls
-  c :: char = 'q';
-  println#({ c });
-  println#({ get_char() });
-  println#({ identity[char]('g') });
-  println#({ identity[int](42) });
-
-  -- arrays printed as arrays
-  println#({ { 'a', 'b', 'c' } });
-  println#({ { '\n', '\t', '\'', '\0', '\e' } });
-  println#({ { "a\nb", "c\td" } });
-  println#({ { {1, 2}, {3, 4} } });
-  println#({ { {'i', 'g'}, {'l', 'o'} } });
-  println#({ { 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j' } });
-
-  -- indexing
-  letters ::= { 'f', 'o', 'x' };
-  println#({ letters.[0], letters.[2] });
-
-  -- labeled block
-  picked ::= |pick|: {
-    prop |pick| 'p';
-  };
-  println#({ picked });
-
-  -- iteration
-  str ::= "hello";
-  for i, ch in str: {
-    println#({ i, ch });
+impl Person: {
+  birthday(self) void: {
+      self.age = self.age + 1;
   }
-
-  for i, ch in "a\tb\n": {
-    println#({ i, ch });
+  legal_age() int: {
+      return 18;
   }
+}
 
-  for i, ch in "é🦊": {
-    println#({ i, ch });
+impl Person:default_age() int: {
+  return 0;
+}
+
+impl char: {}
+
+impl int: {
+  sub(self, y :: int) int: {
+      return self - y;
   }
+}
+
+impl int:is_even(self) bool: {
+  if self % 2 == 0: {
+      return true;
+  }
+  return false;
 }
