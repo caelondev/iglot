@@ -5,6 +5,8 @@ struct Person: {
     age :: int,
 }
 
+fn main() void: {}
+
 impl int: {
   add(self, y :: int) int: {
       return self + y;
@@ -35,7 +37,6 @@ impl Person:default_age() int: {
   return 0;
 }
 
-impl char: {}
 
 impl int: {
   sub(self, y :: int) int: {

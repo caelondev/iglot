@@ -60,12 +60,21 @@ const TopLevelItem = struct {
     is_public: bool,
 };
 
+pub const MethodInfo = struct {
+    mangled_name: []const u8,
+    kind: ast.MethodDeclaration.MethodKind,
+    decl: *const ast.FunctionDeclarationStatement,
+    module: *ModuleScope,
+    span: Span,
+};
+
 pub const ModuleScope = struct {
     id: u32,
     name: []const u8,
     diagnostic_src_file: IglotDiagnostic.SourceFile,
     values: std.StringHashMapUnmanaged(*TypeEntry) = .empty, // fns, top-level vars
     types: std.StringHashMapUnmanaged(*TypeEntry) = .empty, // structs
+    method_decls: std.ArrayList(*const ast.FunctionDeclarationStatement) = .empty,
     type_table: tt.TypeTable = undefined,
     imports: std.StringHashMapUnmanaged(*ModuleScope) = .empty,
     body: std.ArrayList(typed_ast.TypedStmt) = .empty,
@@ -106,6 +115,7 @@ pub const IglotSemanticAnalyzer = struct {
     block_expr_stack: std.ArrayList(BlockExpressionContext),
     diagnostics: std.ArrayList(IglotDiagnostic),
     global_order: std.ArrayList(OrderedGlobal),
+    methods: std.StringHashMapUnmanaged(MethodInfo) = .empty,
 
     current_module: ?*ModuleScope,
     current_function_ctx: ?FunctionContext,
@@ -283,6 +293,12 @@ pub const IglotSemanticAnalyzer = struct {
             entry.is_public = i.is_public;
             try scope.values.put(allocator, decl.identifier.value, self.type_table.lookupCurrentScope(decl.identifier.value).?);
         }
+
+        for (scope.items.items) |*i| {
+            const s = i.stmt;
+            if (s.kind != .impl_stmt) continue;
+            try self.registerImpl(allocator, scope, &i.stmt.kind.impl_stmt);
+        }
     }
 
     pub fn checkGlobals(self: *Self, allocator: std.mem.Allocator, mod: IglotModule) !void {
@@ -308,6 +324,12 @@ pub const IglotSemanticAnalyzer = struct {
                 found_main = true;
             const typed = try scanTopLevelStatement(self, allocator, s, i.is_public) orelse continue;
             try scope.body.append(allocator, typed);
+        }
+
+        for (scope.method_decls.items) |decl| {
+            var typed = try validateFunctionDeclaration(self, allocator, decl) orelse continue;
+            typed.is_public = true;
+            try scope.body.append(allocator, .{ .function_decl = typed });
         }
 
         if (std.mem.eql(u8, scope.name, "main") and !found_main) {
@@ -492,6 +514,170 @@ pub const IglotSemanticAnalyzer = struct {
         }
     }
 
+    fn registerImpl(self: *Self, allocator: std.mem.Allocator, scope: *ModuleScope, stmt: *const ast.ImplStatement) !void {
+        const target = try tt.SemaType.fromTypeExpression(self, allocator, stmt.target) orelse return;
+
+        if (!isTypeImplementable(target)) {
+            try self.reportError(allocator, .{
+                .kind = .{ .InvalidImplTarget = .{
+                    .found = target,
+                } },
+                .span = stmt.target.span,
+            });
+        }
+
+        for (stmt.methods) |*m| {
+            const f = &m.func;
+            const name = f.identifier.value;
+
+            if (m.kind == .instance) {
+                std.debug.assert(f.parameters.len > 0 and
+                    std.mem.eql(u8, f.parameters[0].identifier.value, "self"));
+            }
+
+            if (f.generics.len > 0) {
+                try self.reportError(allocator, .{
+                    .span = f.identifier.span,
+                    .kind = .ImplGenericsUnsupported,
+                });
+                continue;
+            }
+
+            if (target == .@"struct" and target.@"struct".name_index_map.contains(name)) {
+                try self.reportError(allocator, .{
+                    .span = f.identifier.span,
+                    .kind = .{ .MethodShadowsField = .{
+                        .struct_name = target.@"struct".name,
+                        .name = name,
+                    } },
+                });
+                continue;
+            }
+
+            const mangled = try self.mangleMethod(allocator, target, name);
+
+            if (self.methods.get(mangled)) |existing| {
+                const annotations = try allocator.dupe(IglotDiagnostic.Annotation, &.{
+                    .{ .note = .{
+                        .message = "method declared here",
+                        .span = existing.span,
+                        .file = if (existing.module != scope) existing.module.diagnostic_src_file else null,
+                    } },
+                });
+                try self.reportError(allocator, .{
+                    .span = f.identifier.span,
+                    .kind = .{ .DuplicateMethod = .{
+                        .type_name = try std.fmt.allocPrint(allocator, "{f}", .{target}),
+                        .name = name,
+                    } },
+                    .annotations = annotations,
+                });
+                continue;
+            }
+
+            const decl = try allocator.create(ast.FunctionDeclarationStatement);
+            decl.* = f.*;
+            decl.identifier.value = mangled;
+
+            const sem = try functionSemType(self, allocator, decl) orelse continue;
+            try self.type_table.declareIdentifier(allocator, mangled, .{
+                .span = decl.span,
+                .sem_type = sem,
+                .mutability = .function,
+            });
+            const entry = self.type_table.lookupCurrentScope(mangled).?;
+            entry.is_public = true;
+            try scope.values.put(allocator, mangled, entry);
+
+            try self.methods.put(allocator, mangled, .{
+                .mangled_name = mangled,
+                .kind = m.kind,
+                .decl = decl,
+                .module = scope,
+                .span = f.identifier.span,
+            });
+            try scope.method_decls.append(allocator, decl);
+        }
+    }
+
+    fn implMethodShadowsField(target: tt.SemaType, name: []const u8) bool {
+        return switch (target) {
+            .@"struct" => |s| s.name_index_map.contains(name),
+            .err,
+            .any,
+            .void,
+            .number,
+            .bool,
+            .char,
+            .array,
+            .constant,
+            .double,
+            .float,
+            .function,
+            .generic_function,
+            .int,
+            .noreturn,
+            .null,
+            .nullable,
+            .string,
+            .wideint,
+            => false,
+        };
+    }
+
+    fn isTypeImplementable(target: tt.SemaType) bool {
+        return switch (target) {
+            .err,
+            .any,
+            .void,
+            .number,
+            => false,
+
+            .bool,
+            .char,
+            .@"struct",
+            .array,
+            .constant,
+            .double,
+            .float,
+            .function,
+            .generic_function,
+            .int,
+            .noreturn,
+            .null,
+            .nullable,
+            .string,
+            .wideint,
+            => true,
+        };
+    }
+
+    fn mangleMethod(self: *Self, allocator: std.mem.Allocator, target: tt.SemaType, name: []const u8) ![]const u8 {
+        return switch (target) {
+            .@"struct" => |s| try allocator.print("{s}.{f}@{s}", .{ self.modules.get(s.module_id).?.name, target, name }),
+
+            .float,
+            .any,
+            .array,
+            .bool,
+            .char,
+            .constant,
+            .double,
+            .err,
+            .function,
+            .generic_function,
+            .int,
+            .noreturn,
+            .null,
+            .nullable,
+            .number,
+            .string,
+            .void,
+            .wideint,
+            => try allocator.print("{f}@{s}", .{ target, name }),
+        };
+    }
+
     fn scanTopLevelStatement(self: *Self, allocator: std.mem.Allocator, stmt: *const ast.Statement, is_public: bool) !?typed_ast.TypedStmt {
         switch (stmt.kind) {
             .variable_declaration => |*v| {
@@ -536,6 +722,7 @@ pub const IglotSemanticAnalyzer = struct {
                         try self.collectPublic(allocator, scope, inner),
                     else => try self.collectPublic(allocator, scope, v.body),
                 },
+                .impl_stmt => try scope.items.append(allocator, .{ .is_public = false, .stmt = s }),
                 else => if (isDeclaration(s)) {
                     try scope.items.append(allocator, .{ .stmt = s, .is_public = false });
                 } else {
@@ -598,6 +785,14 @@ pub const IglotSemanticAnalyzer = struct {
 
                 return null;
             },
+            .impl_stmt => {
+                try self.reportError(allocator, .{
+                    .kind = .{ .IllegalInnerStatement = .{ .kind = "impl" } },
+                    .span = stmt.span,
+                });
+
+                return null;
+            },
             .variable_declaration => |*v| {
                 const decl = try validateVariableDeclaration(self, allocator, v) orelse return null;
                 return .{
@@ -634,7 +829,6 @@ pub const IglotSemanticAnalyzer = struct {
             },
             .struct_decl => unreachable,
             .switch_stmt => unreachable,
-            .impl_stmt => unreachable,
         }
     }
 

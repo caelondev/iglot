@@ -40,6 +40,7 @@ pub const IglotDiagnostic = struct {
         InvalidBuiltinCallee,
         ExpectedTypeArgument,
         EmptyTypeParameters,
+        SelfTakesNoType,
 
         // Module Driver
         ModuleNameMismatch: struct { found: []const u8, file_name: []const u8 },
@@ -133,6 +134,11 @@ pub const IglotDiagnostic = struct {
         EmptyTypeArguments,
         NotAGenericFunction,
         InvalidZeroInitType: struct { kind: SemaType },
+        IllegalInnerStatement: struct { kind: []const u8 },
+        InvalidImplTarget: struct { found: SemaType },
+        DuplicateMethod: struct { type_name: []const u8, name: []const u8 },
+        MethodShadowsField: struct { struct_name: []const u8, name: []const u8 },
+        ImplGenericsUnsupported,
 
         pub fn toMessage(self: Kind, writer: *std.Io.Writer) !void {
             switch (self) {
@@ -150,6 +156,7 @@ pub const IglotDiagnostic = struct {
                 .InvalidBuiltinCallee => try writer.writeAll("expected an identifier before \"#\" in a builtin call"),
                 .ExpectedTypeArgument => try writer.writeAll("expected at least one type argument"),
                 .EmptyTypeParameters => try writer.writeAll("expected at least one type parameter"),
+                .SelfTakesNoType => try writer.writeAll("\"self\" cannot have a type annotation, its type is the type being implemented"),
 
                 .ModuleNameMismatch => |m| try writer.print("module name \"{s}\" and filename \"{s}\" do not match", .{ m.found, m.file_name }),
                 .ModuleNotFound => |m| try writer.print("cannot find module \"{s}\"", .{m.name}),
@@ -250,6 +257,11 @@ pub const IglotDiagnostic = struct {
                 .EmptyTypeArguments => try writer.writeAll("expected at least one type argument, found empty brackets"),
                 .NotAGenericFunction => try writer.writeAll("this is not a generic function, it takes no type arguments"),
                 .InvalidZeroInitType => |t| try writer.print("cannot zero-initialize array elements of type \"{f}\"", .{t.kind}),
+                .IllegalInnerStatement => |i| try writer.print("\"{s}\" statements must be top-level", .{i.kind}),
+                .InvalidImplTarget => |t| try writer.print("cannot implement methods on type \"{f}\"", .{t.found}),
+                .DuplicateMethod => |d| try writer.print("type \"{s}\" already has a method \"{s}\"", .{ d.type_name, d.name }),
+                .MethodShadowsField => |m| try writer.print("struct \"{s}\" already has a field \"{s}\"", .{ m.struct_name, m.name }),
+                .ImplGenericsUnsupported => try writer.writeAll("generic methods are not supported yet"),
             }
         }
     };

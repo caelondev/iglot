@@ -106,6 +106,16 @@ pub fn parseFunctionParameters(
                 .param_type = target,
             });
 
+            if (parser.peekIs(.box_colon)) {
+                // `self :: T`, self never takes a type
+                try parser.reportError(allocator, .{
+                    .span = Span.mergeFromSpans(parser.cur_tok.span, parser.peek_tok.span),
+                    .severity = .err,
+                    .kind = .SelfTakesNoType,
+                });
+                return null;
+            }
+
             if (parser.peekIs(.comma)) {
                 parser.nextToken();
             } else {
@@ -136,7 +146,7 @@ pub fn parseFunctionParameters(
         });
 
         if (parser.peek_tok.kind != .comma) break;
-        parser.nextToken(); // cur = comma
+        parser.nextToken();
         if (parser.peek_tok.kind == .right_parenthesis) break; // trailing comma
     }
 
