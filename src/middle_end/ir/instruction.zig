@@ -44,6 +44,7 @@ pub const Opcode = enum {
     dyn_array_pack,
     dyn_array_get,
     dyn_array_set,
+    dyn_array_len,
     array_pack,
     array_get,
     array_set,

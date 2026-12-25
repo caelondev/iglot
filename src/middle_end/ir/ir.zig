@@ -369,15 +369,29 @@ pub const IglotIR = struct {
     ) !void {
         switch (coll.kind) {
             .array => {
-                // sema guarantees resolve array size
-                const size = coll.value.sem_type.array.size.known;
-                try self.emit(allocator, .{
-                    .data = .{ .constant = .{ .int = @intCast(size) } },
-                    .op = .const_int,
-                    .operands = &.{},
-                    .result = dest,
-                    .sema_type = .int,
-                });
+                switch (coll.value.sem_type.array.size) {
+                    .known => |size| {
+                        try self.emit(allocator, .{
+                            .data = .{ .constant = .{ .int = @intCast(size) } },
+                            .op = .const_int,
+                            .operands = &.{},
+                            .result = dest,
+                            .sema_type = .int,
+                        });
+                    },
+                    .dynamic => {
+                        try self.emit(allocator, .{
+                            .data = .none,
+                            .op = .dyn_array_len,
+                            .operands = try allocator.dupe(inst.VReg, &.{obj_dest.?}),
+                            .result = dest,
+                            .sema_type = .int,
+                        });
+                    },
+
+                    // sema guarantees resolve array size
+                    .infer, .unbounded, .unknown => unreachable,
+                }
             },
             .string => {
                 try self.emit(allocator, .{
@@ -503,8 +517,8 @@ pub const IglotIR = struct {
     ) !inst.VReg {
         const elem = self.current_fn.newVReg();
         switch (coll_type) {
-            .array => try self.emit(allocator, .{
-                .op = .array_get,
+            .array => |a| try self.emit(allocator, .{
+                .op = if (a.size == .dynamic) .dyn_array_get else .array_get,
                 .data = .{ .index = idx },
                 .operands = try allocator.dupe(inst.VReg, &.{coll}),
                 .result = elem,

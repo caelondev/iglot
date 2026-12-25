@@ -136,6 +136,7 @@ pub const IglotOpcode = enum(u8) {
     ig_dyn_array_pack = 0xF6,
     ig_dyn_array_get = 0xF7,
     ig_dyn_array_set = 0xF8,
+    ig_dyn_array_len = 0xF9,
 
     // payload word for the previous instruction, never dispatched
     ig_extra = 0xFE,
@@ -239,6 +240,7 @@ pub fn format(op: IglotOpcode) OperandFormat {
         .ig_eq_null,
         .ig_ne_null,
         .ig_string_len,
+        .ig_dyn_array_len,
         => .rr,
 
         .ig_add_i,

@@ -398,6 +398,11 @@ pub const IglotVM = struct {
                     const ref = self.object_heap.resolveRef(@intCast(str_dest.heap_ref)).string;
                     regs[ins.a] = .{ .int = @intCast(ref.bytes.len) };
                 },
+                .ig_dyn_array_len => {
+                    const str_dest = regs[ins.b];
+                    const ref = self.object_heap.resolveRef(@intCast(str_dest.heap_ref)).dynamic_array;
+                    regs[ins.a] = .{ .int = @intCast(ref.len) };
+                },
 
                 .ig_call => {
                     const callee = regs[ins.a].func;

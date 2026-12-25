@@ -106,6 +106,7 @@ pub const IglotCodegen = struct {
             .struct_pack => try self.genStructPack(allocator, ins),
 
             .string_len => try self.emit(allocator, .rr(.ig_string_len, try self.reg(ins.result.?), try self.reg(ins.operands[0]))),
+            .dyn_array_len => try self.emit(allocator, .rr(.ig_dyn_array_len, try self.reg(ins.result.?), try self.reg(ins.operands[0]))),
 
             .param => try self.emit(allocator, .ri(.ig_load_param, try self.reg(ins.result.?), ins.operands[0].id)),
 

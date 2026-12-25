@@ -1,5 +1,21 @@
 module main;
 
+impl [dyn]int:for_each(self, callback :: fn (int, int) void) void: {
+  for i, elem in self: {
+      callback(elem, i);
+  }
+}
+
+fn print_element_and_idx(elem :: int, idx :: int) void: {
+    print#({ idx, ", elem=", elem, '\n' });
+}
+
 fn main() void: {
-  print#({ 109928272728292829292829292828727.292829, '\n' });
+  arrs :: [dyn]int = {
+    176,35,577588,86,97,47,543
+  };
+
+  arrs.[0] = 10;
+
+  arrs.for_each(print_element_and_idx);
 }
