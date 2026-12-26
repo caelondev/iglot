@@ -63,7 +63,7 @@ pub fn parseArrayExpression(parser: *IglotParser, allocator: std.mem.Allocator) 
 fn parseElements(parser: *IglotParser, allocator: std.mem.Allocator) anyerror!?[]*ast.Expression {
     var elements: std.ArrayList(*ast.Expression) = .empty;
 
-    while (!parser.peekIs(.right_brace)) {
+    while (!parser.peekTokenIs(.right_brace)) {
         parser.nextToken();
 
         const expr = try parseExpression(parser, allocator, Precedence.lowest.toInt()) orelse return null;
@@ -72,7 +72,7 @@ fn parseElements(parser: *IglotParser, allocator: std.mem.Allocator) anyerror!?[
         expr_ptr.* = expr;
         try elements.append(allocator, expr_ptr);
 
-        if (!parser.peekIs(.comma)) break;
+        if (!parser.peekTokenIs(.comma)) break;
         parser.nextToken();
     }
 

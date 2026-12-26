@@ -14,7 +14,7 @@ pub fn parseVariableDeclaration(
     parser.nextToken();
 
     var decl_type: ?ast.TypeExpression = null;
-    if (!parser.peekIs(.assign)) {
+    if (!parser.peekTokenIs(.assign)) {
         parser.nextToken();
         decl_type = try parseTypeExpression(parser, allocator) orelse return null;
     }

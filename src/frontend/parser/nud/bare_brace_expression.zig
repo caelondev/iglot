@@ -63,7 +63,7 @@ const BareBrace = ast.BareBraceExpression;
 pub fn parseBareBraceExpression(parser: *IglotParser, allocator: std.mem.Allocator) anyerror!?ast.Expression {
     const l_brace = parser.cur_tok;
 
-    if (parser.peekIs(.right_brace)) {
+    if (parser.peekTokenIs(.right_brace)) {
         parser.nextToken();
         return build(l_brace, .empty, parser);
     }
@@ -101,9 +101,9 @@ fn parsePositionalElements(parser: *IglotParser, allocator: std.mem.Allocator) a
         expr_ptr.* = expr;
         try elements.append(allocator, expr_ptr);
 
-        if (!parser.peekIs(.comma)) break;
+        if (!parser.peekTokenIs(.comma)) break;
         parser.nextToken(); // cur = ','
-        if (parser.peekIs(.right_brace)) break; // trailing comma
+        if (parser.peekTokenIs(.right_brace)) break; // trailing comma
         parser.nextToken(); // cur = next element
     }
 
@@ -130,9 +130,9 @@ fn parseNamedFields(parser: *IglotParser, allocator: std.mem.Allocator) anyerror
         value_ptr.* = value;
         try fields.append(allocator, .{ .name = name, .value = value_ptr });
 
-        if (!parser.peekIs(.comma)) break;
+        if (!parser.peekTokenIs(.comma)) break;
         parser.nextToken(); // cur = ','
-        if (parser.peekIs(.right_brace)) break; // trailing comma
+        if (parser.peekTokenIs(.right_brace)) break; // trailing comma
         if (!try parser.expectPeek(allocator, .dot)) return null; // cur = '.'
     }
 

@@ -13,7 +13,7 @@ pub fn parseVisibilityStatement(
     if (!try parser.expectPeek(allocator, .colon)) return null;
 
     const body = try allocator.create(ast.Statement);
-    if (parser.peekIs(.left_brace)) {
+    if (parser.peekTokenIs(.left_brace)) {
         const s = try parseScopedStatement(parser, allocator) orelse return null;
         body.* = .{
             .kind = .{ .scoped = s },

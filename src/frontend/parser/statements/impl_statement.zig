@@ -2,7 +2,9 @@ const std = @import("std");
 const ast = @import("../ast.zig");
 const IglotParser = @import("../parser.zig").IglotParser;
 const pt = @import("../type/parse_type_expression.zig");
-const fn_parser = @import("function_declaration.zig");
+const parseOptionalGenericParameters = @import("../generics/parse_generic_parameters.zig").parseOptionalGenericParameters;
+const parseGenericParameters = @import("../generics/parse_generic_parameters.zig").parseGenericParameters;
+const fn_parser = @import("../statements/function_declaration.zig");
 const tokens = @import("../../lexer/tokens.zig");
 const Span = tokens.Span;
 
@@ -11,8 +13,18 @@ pub fn parseImplStatement(
     allocator: std.mem.Allocator,
 ) !?ast.Statement {
     const keyword = parser.cur_tok;
+    var type_params: []ast.IdentifierExpression = &.{};
 
     parser.nextToken();
+
+    if (parser.curTokenIs(.left_bracket) and parser.peekTokenIs(.identifier)) {
+        type_params = try parseGenericParameters(parser, allocator) orelse {
+            parser.skipMalformedBody();
+            return null;
+        };
+        parser.nextToken();
+    }
+
     const target = try pt.parseTypeExpression(parser, allocator) orelse {
         parser.skipMalformedBody();
         return null;
@@ -25,10 +37,10 @@ pub fn parseImplStatement(
 
     var methods: std.ArrayList(ast.MethodDeclaration) = .empty;
 
-    if (parser.peekIs(.left_brace)) {
+    if (parser.peekTokenIs(.left_brace)) {
         parser.nextToken();
 
-        while (!parser.peekIs(.right_brace) and !parser.peekIs(.eof)) {
+        while (!parser.peekTokenIs(.right_brace) and !parser.peekTokenIs(.eof)) {
             if (!try parser.expectPeek(allocator, .identifier)) {
                 parser.skipMalformedBody();
                 return null;
@@ -53,6 +65,7 @@ pub fn parseImplStatement(
         .span = span,
         .kind = .{ .impl_stmt = .{
             .target = target,
+            .type_params = type_params,
             .methods = try methods.toOwnedSlice(allocator),
             .span = span,
         } },
@@ -66,7 +79,7 @@ fn parseMethod(
 ) !?ast.MethodDeclaration {
     const name = parser.cur_tok;
 
-    const generics = try fn_parser.parseFunctionGenerics(parser, allocator) orelse {
+    const generics = try parseOptionalGenericParameters(parser, allocator) orelse {
         parser.skipMalformedBody();
         return null;
     };

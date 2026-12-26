@@ -179,7 +179,7 @@ pub const led_exprs = [_]LeftDenotedExpr{
     },
     .{
         .token_kind = .left_bracket,
-        .callback = @import("led/call_expression.zig").parseGenericInstExpression,
+        .callback = @import("generics/parse_generic_inst_expr.zig").parseGenericInstExpression,
     },
     .{
         .token_kind = .hashtag,
@@ -553,9 +553,5 @@ pub const IglotParser = struct {
 
     pub fn peekIsStatementStart(self: *Self) bool {
         return isStatementStart(self.peek_tok.kind);
-    }
-
-    pub fn peekIs(self: *Self, kind: tokens.TokenKind) bool {
-        return self.peek_tok.kind == kind;
     }
 };

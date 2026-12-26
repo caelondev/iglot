@@ -415,5 +415,6 @@ pub const MethodDeclaration = struct {
 pub const ImplStatement = struct {
     target: TypeExpression,
     methods: []MethodDeclaration,
+    type_params: []IdentifierExpression,
     span: tokens.Span,
 };

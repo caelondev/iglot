@@ -31,7 +31,7 @@ pub fn parseIfStatement(
 
     var if_body: ast.Statement = undefined;
 
-    if (parser.peekIs(.left_brace)) {
+    if (parser.peekTokenIs(.left_brace)) {
         const stmt = try parseScopedStatement(parser, allocator) orelse return null;
 
         if_body = .{
@@ -51,7 +51,7 @@ pub fn parseIfStatement(
     const consequence_ptr = try allocator.create(ast.Statement);
     consequence_ptr.* = if_body;
 
-    if (!parser.peekIs(.@"else")) {
+    if (!parser.peekTokenIs(.@"else")) {
         return .{
             .span = Span.mergeFromSpans(keyword.span, if_body.span),
             .kind = .{
@@ -68,13 +68,13 @@ pub fn parseIfStatement(
 
     var else_body: ast.Statement = undefined;
 
-    if (parser.peekIs(.@"if")) {
+    if (parser.peekTokenIs(.@"if")) {
         parser.nextToken();
         else_body = try parseIfStatement(parser, allocator) orelse return null;
     } else {
         if (!try parser.expectPeek(allocator, .colon)) return null;
 
-        if (parser.peekIs(.left_brace)) {
+        if (parser.peekTokenIs(.left_brace)) {
             const stmt = try parseScopedStatement(parser, allocator) orelse return null;
             else_body = .{
                 .span = stmt.span,

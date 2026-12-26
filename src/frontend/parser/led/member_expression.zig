@@ -14,7 +14,7 @@ pub fn parseMemberExpression(
     left_ptr.* = left;
     errdefer allocator.destroy(left_ptr);
 
-    if (parser.peekIs(.question)) {
+    if (parser.peekTokenIs(.question)) {
         parser.nextToken();
         return .{
             .span = .mergeFromSpans(left.span, parser.cur_tok.span),

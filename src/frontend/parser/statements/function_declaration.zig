@@ -3,6 +3,7 @@ const ast = @import("../ast.zig");
 const IglotParser = @import("../parser.zig").IglotParser;
 const parseExpression = @import("parseExpression.zig").parseExpression;
 const parseBlockStatement = @import("block_statement.zig").parseBlockStatement;
+const parseOptionalGenericParameters = @import("../generics/parse_generic_parameters.zig").parseOptionalGenericParameters;
 const pt = @import("../type/parse_type_expression.zig");
 const Precedence = @import("../precedence.zig").Precedence;
 const tokens = @import("../../lexer/tokens.zig");
@@ -29,7 +30,7 @@ pub fn parseFunctionDeclarationStatement(
     }
     const fn_name: tokens.Token = parser.cur_tok;
 
-    const fn_generics = try parseFunctionGenerics(parser, allocator) orelse {
+    const fn_generics = try parseOptionalGenericParameters(parser, allocator) orelse {
         parser.skipMalformedBody();
         return null;
     };
@@ -66,7 +67,7 @@ pub fn parseReturnTypeAndBody(
     parser: *IglotParser,
     allocator: std.mem.Allocator,
 ) !?ReturnAndBody {
-    if (parser.peekIs(.left_brace)) {
+    if (parser.peekTokenIs(.left_brace)) {
         try parser.reportError(allocator, .{
             .span = parser.cur_tok.span,
             .severity = .err,
@@ -97,7 +98,7 @@ pub fn parseFunctionParameters(
     var has_self = false;
 
     if (self_type) |target| {
-        if (parser.peekIs(.identifier) and std.mem.eql(u8, parser.peek_tok.lexeme, "self")) {
+        if (parser.peekTokenIs(.identifier) and std.mem.eql(u8, parser.peek_tok.lexeme, "self")) {
             parser.nextToken();
             has_self = true;
             try params.append(allocator, .{
@@ -106,7 +107,7 @@ pub fn parseFunctionParameters(
                 .param_type = target,
             });
 
-            if (parser.peekIs(.box_colon)) {
+            if (parser.peekTokenIs(.box_colon)) {
                 // `self :: T`, self never takes a type
                 try parser.reportError(allocator, .{
                     .span = Span.mergeFromSpans(parser.cur_tok.span, parser.peek_tok.span),
@@ -116,7 +117,7 @@ pub fn parseFunctionParameters(
                 return null;
             }
 
-            if (parser.peekIs(.comma)) {
+            if (parser.peekTokenIs(.comma)) {
                 parser.nextToken();
             } else {
                 if (!try parser.expectPeek(allocator, .right_parenthesis)) return null;
@@ -153,43 +154,4 @@ pub fn parseFunctionParameters(
     if (!try parser.expectPeek(allocator, .right_parenthesis)) return null;
 
     return .{ .items = try params.toOwnedSlice(allocator), .has_self = has_self };
-}
-
-pub fn parseFunctionGenerics(
-    parser: *IglotParser,
-    allocator: std.mem.Allocator,
-) !?[]ast.IdentifierExpression {
-    var generics: std.ArrayList(ast.IdentifierExpression) = .empty;
-
-    if (!parser.peekIs(.left_bracket)) {
-        return try generics.toOwnedSlice(allocator);
-    }
-
-    parser.nextToken();
-    const open = parser.cur_tok;
-
-    if (parser.peekIs(.right_bracket)) {
-        try parser.reportError(allocator, .{
-            .span = Span.mergeFromSpans(open.span, parser.peek_tok.span),
-            .severity = .err,
-            .kind = .EmptyTypeParameters,
-        });
-        return null;
-    }
-
-    while (true) {
-        if (!try parser.expectPeek(allocator, .identifier)) return null;
-        try generics.append(allocator, .{
-            .value = parser.cur_tok.lexeme,
-            .span = parser.cur_tok.span,
-        });
-
-        if (!parser.peekIs(.comma)) break;
-        parser.nextToken();
-        if (parser.peekIs(.right_bracket)) break;
-    }
-
-    if (!try parser.expectPeek(allocator, .right_bracket)) return null;
-
-    return try generics.toOwnedSlice(allocator);
 }

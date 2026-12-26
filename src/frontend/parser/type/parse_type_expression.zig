@@ -108,7 +108,7 @@ pub fn parseType(
                 .kind = .{ .identifier = tok.lexeme },
             };
 
-            while (parser.peekIs(.dot)) {
+            while (parser.peekTokenIs(.dot)) {
                 parser.nextToken(); // cur = '.'
                 if (!try parser.expectPeek(allocator, .identifier)) return null;
                 const member_tok = parser.cur_tok;
@@ -170,7 +170,7 @@ pub fn parseType(
 
             var params: std.ArrayList(*ast.TypeExpression) = .empty;
 
-            if (!parser.peekIs(.right_parenthesis)) {
+            if (!parser.peekTokenIs(.right_parenthesis)) {
                 parser.nextToken();
 
                 const first = try parseTypeExpression(parser, allocator) orelse return null;
@@ -178,7 +178,7 @@ pub fn parseType(
                 first_ptr.* = first;
                 try params.append(allocator, first_ptr);
 
-                while (parser.peekIs(.comma)) {
+                while (parser.peekTokenIs(.comma)) {
                     parser.nextToken();
                     parser.nextToken();
 
