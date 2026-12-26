@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+[[ -d src ]] || { echo "licenser: src/ not found" >&2; exit 1; }
+
+header=$(mktemp)
+list=$(mktemp)
+tmp=
+trap 'rm -f -- "$header" "$list" ${tmp:+"$tmp"}' EXIT
+
+cat > "$header" <<'EOF'
+//! Copyright (C) 2026  caelondev
+//!
+//! This program is free software: you can redistribute it and/or modify
+//! it under the terms of the GNU Affero General Public License as published
+//! by the Free Software Foundation, either version 3 of the License, or
+//! (at your option) any later version.
+//!
+//! This program is distributed in the hope that it will be useful,
+//! but WITHOUT ANY WARRANTY; without even the implied warranty of
+//! MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+//! GNU Affero General Public License for more details.
+//!
+//! You should have received a copy of the GNU Affero General Public License
+//! along with this program.  If not, see <https://www.gnu.org/licenses/>.
+EOF
+
+# match without the final newline, so a header-only file lacking one still counts
+size=$(( $(wc -c < "$header") - 1 ))
+
+# list everything first so find never sees our temp files
+find src -type f -print0 > "$list"
+
+while IFS= read -r -d '' file; do
+    if head -c "$size" -- "$file" | cmp -s - <(head -c "$size" "$header"); then
+        continue
+    fi
+
+    tmp=$(mktemp "${file%/*}/.licenser.XXXXXX")
+    cp -p -- "$file" "$tmp"    # carry over permissions
+    { cat "$header"; echo; cat -- "$file"; } > "$tmp"
+    mv -f -- "$tmp" "$file"
+    tmp=
+    printf 'licensed: %q\n' "$file"
+done < "$list"
+
