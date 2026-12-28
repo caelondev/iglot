@@ -66,10 +66,6 @@ pub const SemaType = union(enum) {
     nullable: *SemaType,
     null,
 
-    /// a generic fn template. only holds the decl: nothing in the signature is
-    /// resolved until an instantiation binds each generic to a real type.
-    generic_function: GenericFunction,
-
     // builtin params only, for now. used in args
     any,
 
@@ -83,11 +79,6 @@ pub const SemaType = union(enum) {
     pub const Function = struct {
         parameters: []*SemaType,
         return_type: *SemaType,
-    };
-
-    pub const GenericFunction = struct {
-        module_id: u32,
-        decl: *const ast.FunctionDeclarationStatement,
     };
 
     pub const Array = struct {
@@ -310,15 +301,6 @@ pub const SemaType = union(enum) {
             .any => try writer.writeAll("any"),
             .noreturn => try writer.writeAll("noreturn"),
             .@"struct" => |s| try writer.writeAll(s.name),
-            // prints `add[T, U]`, straight from the decl, so no second formatter
-            .generic_function => |g| {
-                try writer.print("{s}[", .{g.decl.identifier.value});
-                for (g.decl.generics, 0..) |gen, i| {
-                    if (i != 0) try writer.writeAll(", ");
-                    try writer.writeAll(gen.value);
-                }
-                try writer.writeAll("]");
-            },
             .err => unreachable,
         };
     }
@@ -349,8 +331,6 @@ pub const SemaType = union(enum) {
 
             .@"struct" => |s| s.module_id == other.@"struct".module_id and std.mem.eql(u8, s.name, other.@"struct".name),
             .nullable => |n| n.eql(other.nullable.*),
-            // two templates are the same only if they are the same decl
-            .generic_function => |g| g.decl == other.generic_function.decl,
             else => true,
         };
     }

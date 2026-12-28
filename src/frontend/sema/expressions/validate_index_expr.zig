@@ -117,7 +117,6 @@ fn classifyIndexable(left_t: tt.SemaType) ?Indexable {
         .nullable,
         .null,
         .noreturn,
-        .generic_function,
         => null,
     };
 }
@@ -143,7 +142,6 @@ fn isIntegerType(idx: tt.SemaType) bool {
         .@"struct",
         .noreturn,
         .null,
-        .generic_function,
         .array,
         => false,
     };

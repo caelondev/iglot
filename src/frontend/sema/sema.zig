@@ -12,7 +12,6 @@
 //!
 //! You should have received a copy of the GNU Affero General Public License
 //! along with this program.  If not, see <https://www.gnu.org/licenses/>.
-
 //! TODO: evalConstInt should distinguish why it failed, instead of returning null for everything
 //! - add kinds: ArraySizeOverflow, ArraySizeDivByZero
 //! - resolveArraySize maps each variant to its own diagnostic
@@ -21,7 +20,7 @@ const std = @import("std");
 const tt = @import("type_table.zig");
 const ast = @import("../parser/ast.zig");
 const typed_ast = @import("typed_ast.zig");
-const generics = @import("generics.zig");
+
 const Span = @import("../lexer/tokens.zig").Span;
 const TypeEntry = @import("type_table.zig").TypeEntry;
 const IglotModule = @import("../../driver/module.zig").IglotModule;
@@ -43,7 +42,6 @@ const validateBreakExpression = @import("expressions/validate_break_expr.zig").v
 const validateContinueExpression = @import("expressions/validate_continue_expr.zig").validateContinueExpression;
 const validateBlockExpression = @import("expressions/validate_block_expr.zig").validateBlockExpression;
 const validatePropExpression = @import("expressions/validate_prop_expr.zig").validatePropExpression;
-const validateGenericInstExpression = @import("expressions/validate_generic_inst_expr.zig").validateGenericInstExpr;
 
 const validateFunctionDeclaration = @import("statements/validate_function_declaration.zig").validateFunctionDeclaration;
 const validateVariableDeclaration = @import("statements/validate_variable_declaration_expr.zig").validateVariableDeclaration;
@@ -138,11 +136,6 @@ pub const IglotSemanticAnalyzer = struct {
     errors: u32,
     modules: std.AutoHashMapUnmanaged(u32, *ModuleScope),
     imports: std.StringHashMapUnmanaged(*ModuleScope),
-
-    instances: std.StringHashMapUnmanaged(generics.Instance) = .empty,
-    instantiated: std.ArrayList(generics.InstancedFunction) = .empty,
-
-    allow_template: bool = false,
 
     const Self = @This();
     pub fn init() Self {
@@ -446,39 +439,7 @@ pub const IglotSemanticAnalyzer = struct {
 
                     return null;
                 }
-
-                if (f.generics.len > 0) {
-                    for (f.generics, 0..) |g, i| {
-                        if (tt.builtin_type_map.has(g.value)) {
-                            try self.reportError(allocator, .{
-                                .span = g.span,
-                                .severity = .err,
-                                .kind = .{ .GenericShadowsBuiltin = .{ .name = g.value } },
-                            });
-                            return null;
-                        }
-
-                        for (f.generics[0..i]) |prev| {
-                            if (std.mem.eql(u8, prev.value, g.value)) {
-                                try self.reportError(allocator, .{
-                                    .span = g.span,
-                                    .severity = .err,
-                                    .kind = .{ .DuplicateGeneric = .{ .name = g.value } },
-                                });
-                                return null;
-                            }
-                        }
-                    }
-
-                    const function_sem_type: tt.SemaType = .{ .generic_function = .{ .decl = f, .module_id = self.current_module.?.id } };
-                    try self.type_table.declareIdentifier(allocator, f.identifier.value, .{
-                        .span = f.span,
-                        .sem_type = function_sem_type,
-                        .mutability = .function,
-                    });
-                    return;
-                }
-
+                
                 const function_sem_type = try functionSemType(self, allocator, f) orelse return null;
                 try self.type_table.declareIdentifier(allocator, f.identifier.value, .{
                     .span = f.span,
@@ -533,12 +494,16 @@ pub const IglotSemanticAnalyzer = struct {
         const target = try tt.SemaType.fromTypeExpression(self, allocator, stmt.target) orelse return;
 
         if (!isTypeImplementable(target)) {
-            try self.reportError(allocator, .{
-                .kind = .{ .InvalidImplTarget = .{
-                    .found = target,
-                } },
-                .span = stmt.target.span,
-            });
+            if (!isTypeImplementable(target)) {
+                try self.reportError(allocator, .{
+                    .span = stmt.target.span,
+                    .kind = if (target == .array)
+                        .FixedArrayImplTarget
+                    else
+                        .{ .InvalidImplTarget = .{ .found = target } },
+                });
+                return;
+            }
         }
 
         for (stmt.methods) |*m| {
@@ -548,14 +513,6 @@ pub const IglotSemanticAnalyzer = struct {
             if (m.kind == .instance) {
                 std.debug.assert(f.parameters.len > 0 and
                     std.mem.eql(u8, f.parameters[0].identifier.value, "self"));
-            }
-
-            if (f.generics.len > 0) {
-                try self.reportError(allocator, .{
-                    .span = f.identifier.span,
-                    .kind = .ImplGenericsUnsupported,
-                });
-                continue;
             }
 
             if (target == .@"struct" and target.@"struct".name_index_map.contains(name)) {
@@ -629,7 +586,6 @@ pub const IglotSemanticAnalyzer = struct {
             .double,
             .float,
             .function,
-            .generic_function,
             .int,
             .noreturn,
             .null,
@@ -656,7 +612,6 @@ pub const IglotSemanticAnalyzer = struct {
             .double,
             .float,
             .function,
-            .generic_function,
             .int,
             .noreturn,
             .null,
@@ -680,7 +635,6 @@ pub const IglotSemanticAnalyzer = struct {
             .double,
             .err,
             .function,
-            .generic_function,
             .int,
             .noreturn,
             .null,
@@ -883,15 +837,6 @@ pub const IglotSemanticAnalyzer = struct {
         expected_type: ?tt.SemaType,
     ) !?*typed_ast.TypedExpr {
         const node = try self.validateExpressionInner(allocator, expr, span, expected_type) orelse return null;
-
-        if (node.sem_type == .generic_function and !self.allow_template) {
-            try self.reportError(allocator, .{
-                .span = span,
-                .severity = .err,
-                .kind = .{ .GenericRequiresTypeArgs = .{ .name = node.sem_type.generic_function.decl.identifier.value } },
-            });
-            return null;
-        }
         return node;
     }
 
@@ -995,7 +940,10 @@ pub const IglotSemanticAnalyzer = struct {
             .assignment => |*a| validateAssignmentExpr(self, allocator, a, span),
             .array => |*a| validateArrayExpr(self, allocator, a, span),
             .bare_brace => |*b| validateBareBrace(self, allocator, b, span, expected_type),
-            .call => |*c| validateCallExpr(self, allocator, c, span),
+            .call => |*c| blk: {
+                const node = try validateCallExpr(self, allocator, c, span) orelse return null;
+                break :blk node;
+            },
 
             .index_expr => |*i| validateIndexExpr(self, allocator, i, span),
             .member => |*m| switch (try self.resolveModuleMember(allocator, m, span)) {
@@ -1063,7 +1011,7 @@ pub const IglotSemanticAnalyzer = struct {
 
                 break :blk node;
             },
-            .generic_inst => |*gi| try validateGenericInstExpression(self, allocator, gi, span),
+            .generic_inst => unreachable,
         };
     }
 
@@ -1399,11 +1347,11 @@ pub const IglotSemanticAnalyzer = struct {
             .index_expr,
             .member,
             .break_expr,
+            .generic_inst,
             .return_expr,
             .continue_expr,
             .prop_expr,
             .block_expr,
-            .generic_inst,
             .char,
             => null,
         };

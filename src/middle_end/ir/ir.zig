@@ -19,7 +19,6 @@ const typed_ast = @import("../../frontend/sema/typed_ast.zig");
 const ast = @import("../../frontend/parser/ast.zig");
 const tt = @import("../../frontend/sema/type_table.zig");
 const builtins = @import("../../runtime/builtins.zig");
-const generics = @import("../../frontend/sema/generics.zig");
 const Span = @import("../../frontend/lexer/tokens.zig").Span;
 const IglotModule = @import("../../driver/module.zig").IglotModule;
 const Module = @import("module.zig").Module;
@@ -126,7 +125,6 @@ pub const IglotIR = struct {
         allocator: std.mem.Allocator,
         programs: []typed_ast.TypedProgram,
         globals: []const OrderedGlobals,
-        instances: []const generics.InstancedFunction,
         files: []const SourceFile,
     ) !?*Module {
         // the entry module is always last
@@ -149,10 +147,6 @@ pub const IglotIR = struct {
         for (globals) |g| {
             self.current_module = g.module_id;
             try self.hoistDeclaration(allocator, g.stmt.*);
-        }
-        for (instances) |i| {
-            self.current_module = i.module_id;
-            try self.hoistFunction(allocator, &i.func);
         }
 
         // initialize globals in dependency order
@@ -177,14 +171,6 @@ pub const IglotIR = struct {
             for (prog.body) |stmt| {
                 try self.buildTopLevelStmt(allocator, stmt) orelse return null;
             }
-        }
-
-        for (instances) |i| {
-            self.current_module = i.module_id;
-            const scope_stack = try allocator.create(ScopeStack);
-            scope_stack.* = .init();
-            self.current_scope = scope_stack;
-            try buildFunctionDecl(self, allocator, &i.func) orelse return null;
         }
 
         self.current_fn = init_fn;
@@ -372,6 +358,7 @@ pub const IglotIR = struct {
             .continue_expr => |*c| try buildContinueExpr(self, allocator, c),
             .block_expr => |*b| try buildBlockExpr(self, allocator, b),
             .prop_expr => |*p| try buildPropExpr(self, allocator, p),
+            .bound_method => unreachable,
         };
     }
 

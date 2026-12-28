@@ -1,15 +1,9 @@
 module main;
 
-impl[T, U, V] [dyn]T:something() void: {}
-
 fn main() void: {
-  array :: [dyn]?int = {
-    null,
-    null,
-    100,
-    null,
-    null,
-  };
+  print#({ add[int](10, 5) });
+}
 
-  print#({ array.get_unwrap(2) % 3, '\n' });
+fn add[T](a :: T, b :: T) T: {
+    return a + b;
 }

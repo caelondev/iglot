@@ -105,7 +105,6 @@ pub fn canZeroInitType(kind: *tt.SemaType) bool {
         .void,
         .null,
         .@"struct",
-        .generic_function,
         .noreturn,
         => false,
     };

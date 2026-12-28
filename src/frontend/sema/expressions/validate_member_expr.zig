@@ -182,7 +182,6 @@ fn isBuiltinMember(
         .err,
         .float,
         .function,
-        .generic_function,
         .int,
         .noreturn,
         .null,

@@ -94,7 +94,6 @@ pub fn dispatchOpcode(
         .null,
         .number,
         .void,
-        .generic_function,
         => unreachable,
     };
 }

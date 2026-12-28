@@ -134,7 +134,6 @@ pub fn run(ctx: *Context) !void {
         allocator,
         typed_programs.items,
         sema.global_order.items,
-        sema.instantiated.items,
         files.items,
     ) orelse {
         ir.deinit(allocator);

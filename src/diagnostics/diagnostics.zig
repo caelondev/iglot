@@ -156,6 +156,11 @@ pub const IglotDiagnostic = struct {
         ImplGenericsUnsupported,
         UnknownMethod: struct { sem_type: SemaType, name: []const u8 },
         StaticMethodOnValue: struct { name: []const u8 },
+        ImplTargetIsTypeParameter: struct { name: []const u8 },
+        UnusedImplTypeParameter: struct { name: []const u8 },
+        FixedArrayImplTarget,
+        AmbiguousMethod: struct { sem_type: SemaType, name: []const u8 },
+        BoundMethodAsValue,
 
         pub fn toMessage(self: Kind, writer: *std.Io.Writer) !void {
             switch (self) {
@@ -281,6 +286,11 @@ pub const IglotDiagnostic = struct {
                 .ImplGenericsUnsupported => try writer.writeAll("generic methods are not supported yet"),
                 .UnknownMethod => |u| try writer.print("type \"{f}\" has no method \"{s}\"", .{ u.sem_type, u.name }),
                 .StaticMethodOnValue => |s| try writer.print("\"{s}\" is a static method and cannot be called on a value", .{s.name}),
+                .ImplTargetIsTypeParameter => |t| try writer.print("impl target cannot be the type parameter \"{s}\", that would add these methods to every type", .{t.name}),
+                .UnusedImplTypeParameter => |t| try writer.print("type parameter \"{s}\" does not appear in the impl target, so it can never be inferred", .{t.name}),
+                .FixedArrayImplTarget => try writer.writeAll("fixed-size arrays cannot be impl targets, use a dynamic array"),
+                .AmbiguousMethod => |a| try writer.print("more than one impl provides method \"{s}\" for type \"{f}\"", .{ a.name, a.sem_type }),
+                .BoundMethodAsValue => try writer.writeAll("a method can only be called right now, binding it to a value is not supported yet"),
             }
         }
     };

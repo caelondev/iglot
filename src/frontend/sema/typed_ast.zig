@@ -116,7 +116,13 @@ pub const TypedExpr = struct {
         return_expr: TypedReturnExpression,
         block_expr: TypedBlockExpr,
         prop_expr: TypedPropExpr,
+        bound_method: TypedBoundMethod,
     },
+};
+
+pub const TypedBoundMethod = struct {
+    receiver: *TypedExpr,
+    function: *TypedExpr,
 };
 
 pub const TypedDoubleExpr = struct {

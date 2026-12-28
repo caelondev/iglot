@@ -167,7 +167,6 @@ fn getIterableInfo(t: tt.SemaType) ?IterableInfo {
         .number,
         .void,
         .wideint,
-        .generic_function,
         => null,
     };
 }
