@@ -1,0 +1,13 @@
+module file;
+
+pub: {
+
+fn call_fib[T](callback :: fn (T) T, n :: T) T: {
+    return callback(n);
+}
+
+fn fib[T](n :: T) T: {
+  if n <= 1: return n;
+  return fib[T](n - 2) + fib[T](n - 1);
+}
+}

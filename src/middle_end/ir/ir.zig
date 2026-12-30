@@ -449,7 +449,8 @@ pub const IglotIR = struct {
             return .{ .reg = dest, .kind = .global };
         }
 
-        const func = self.module.getFunctionByName(symbol) orelse unreachable;
+        const func = self.module.getFunctionByName(symbol) orelse
+            std.debug.panic("unresolved '{s}' in module {d}, line {d}", .{ symbol, self.current_module, self.cur_span.line_start });
         const dest = self.current_fn.newVReg();
         try self.emit(allocator, .{
             .data = .{ .constant = .{ .func = func.function_ref } },

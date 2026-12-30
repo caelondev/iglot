@@ -103,6 +103,18 @@ const ModuleAccess = union(enum) {
     ok: *typed_ast.TypedExpr,
 };
 
+pub const ModuleEntry = union(enum) {
+    not_module,
+    failed,
+    ok: Found,
+
+    pub const Found = struct {
+        entry: *TypeEntry,
+        module: *ModuleScope,
+        member: []const u8,
+    };
+};
+
 pub const ModuleTypeAccess = union(enum) {
     ok: tt.SemaType,
     failed,
@@ -323,7 +335,12 @@ pub const IglotSemanticAnalyzer = struct {
         }
     }
 
-    pub fn checkBodies(self: *Self, allocator: std.mem.Allocator, mod: IglotModule) !typed_ast.TypedProgram {
+    pub fn takeProgram(self: *Self, allocator: std.mem.Allocator, mod: IglotModule) !typed_ast.TypedProgram {
+        const scope = self.modules.get(mod.id).?;
+        return .{ .module_id = mod.id, .body = try scope.body.toOwnedSlice(allocator) };
+    }
+
+    pub fn checkBodies(self: *Self, allocator: std.mem.Allocator, mod: IglotModule) !void {
         const scope = self.enter(mod);
         defer self.leave(scope);
 
@@ -349,8 +366,6 @@ pub const IglotSemanticAnalyzer = struct {
                 .span = mod.program.module_header.span,
             });
         }
-
-        return .{ .module_id = mod.id, .body = try scope.body.toOwnedSlice(allocator) };
     }
 
     pub fn resolveIfGlobal(self: *Self, allocator: std.mem.Allocator, target: *ModuleScope, name: []const u8, span: Span) anyerror!bool {
@@ -1163,6 +1178,35 @@ pub const IglotSemanticAnalyzer = struct {
     }
 
     pub fn resolveModuleMember(self: *Self, allocator: std.mem.Allocator, m: *const ast.MemberExpression, span: Span) !ModuleAccess {
+        const found = switch (try self.lookupModuleEntry(allocator, m, span)) {
+            .not_module => return .not_module,
+            .failed => return .failed,
+            .ok => |f| f,
+        };
+
+        // a bare template has no signature, it needs type arguments
+        if (found.entry.functionDecl()) |d| if (d.generics.len > 0) {
+            try self.reportError(allocator, .{
+                .span = span,
+                .kind = .{ .GenericRequiresTypeArgs = .{ .name = d.identifier.value } },
+            });
+            return .failed;
+        };
+
+        const node = try allocator.create(typed_ast.TypedExpr);
+        node.* = .{
+            .span = span,
+            .sem_type = found.entry.sem_type,
+            .place = .{ .place = .{
+                .mutability = found.entry.mutability,
+                .root = .{ .name = found.member, .span = span },
+            } },
+            .kind = .{ .module_ref = .{ .module_id = found.module.id, .name = found.member } },
+        };
+        return .{ .ok = node };
+    }
+
+    pub fn lookupModuleEntry(self: *Self, allocator: std.mem.Allocator, m: *const ast.MemberExpression, span: Span) !ModuleEntry {
         if (m.object.expr != .identifier) return .not_module;
         const namespace = m.object.expr.identifier.value;
 
@@ -1179,77 +1223,28 @@ pub const IglotSemanticAnalyzer = struct {
         const entry = target.values.get(member) orelse {
             try self.reportError(allocator, .{
                 .span = span,
-                .kind = .{
-                    .UnknownModuleMember = .{
-                        .module = target.name,
-                        .name = member,
-                    },
-                },
+                .kind = .{ .UnknownModuleMember = .{ .module = target.name, .name = member } },
             });
             return .failed;
         };
 
         if (!entry.is_public) {
             const annotations = try allocator.dupe(IglotDiagnostic.Annotation, &.{
-                .{
-                    .note = .{
-                        .message = "member declared here",
-                        .span = entry.span,
-                        .file = target.diagnostic_src_file,
-                    },
-                },
+                .{ .note = .{
+                    .message = "member declared here",
+                    .span = entry.span,
+                    .file = target.diagnostic_src_file,
+                } },
             });
             try self.reportError(allocator, .{
-                .kind = .{
-                    .PrivateModuleMember = .{
-                        .module = target.name,
-                        .name = member,
-                    },
-                },
+                .kind = .{ .PrivateModuleMember = .{ .module = target.name, .name = member } },
                 .span = m.property.ident.span,
                 .annotations = annotations,
             });
-
-            // we poison the entire access
-            const node = try allocator.create(typed_ast.TypedExpr);
-            node.* = .{
-                .span = span,
-                .sem_type = .err,
-                .place = .{
-                    .place = .{
-                        .mutability = entry.mutability,
-                        .root = .{ .name = member, .span = span },
-                    },
-                },
-                .kind = .{
-                    .module_ref = .{
-                        .module_id = target.id,
-                        .name = member,
-                    },
-                },
-            };
-
-            return .{ .ok = node };
+            return .failed;
         }
 
-        const node = try allocator.create(typed_ast.TypedExpr);
-        node.* = .{
-            .span = span,
-            .sem_type = entry.sem_type,
-            .place = .{
-                .place = .{
-                    .mutability = entry.mutability,
-                    .root = .{ .name = member, .span = span },
-                },
-            },
-            .kind = .{
-                .module_ref = .{
-                    .module_id = target.id,
-                    .name = member,
-                },
-            },
-        };
-        return .{ .ok = node };
+        return .{ .ok = .{ .entry = entry, .module = target, .member = member } };
     }
 
     pub fn resolveModuleType(

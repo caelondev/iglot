@@ -1,3 +1,18 @@
+//! Copyright (C) 2026  caelondev
+//!
+//! This program is free software: you can redistribute it and/or modify
+//! it under the terms of the GNU Affero General Public License as published
+//! by the Free Software Foundation, either version 3 of the License, or
+//! (at your option) any later version.
+//!
+//! This program is distributed in the hope that it will be useful,
+//! but WITHOUT ANY WARRANTY; without even the implied warranty of
+//! MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+//! GNU Affero General Public License for more details.
+//!
+//! You should have received a copy of the GNU Affero General Public License
+//! along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
 const std = @import("std");
 const tt = @import("../type_table.zig");
 const ast = @import("../../parser/ast.zig");
@@ -11,13 +26,34 @@ pub fn validateGenericInstExpr(
     allocator: std.mem.Allocator,
     g: *const ast.GenericInstance,
 ) anyerror!?*typed_ast.TypedExpr {
+    var module_id: u32 = undefined;
     const lhs: *tt.TypeEntry = switch (g.callee.expr) {
-        .identifier => |i| sema.type_table.lookupIdentifier(i.value) orelse {
-            try sema.reportError(allocator, .{
-                .span = g.callee.span,
-                .kind = .{ .UndefinedIdentifier = .{ .identifier = i.value } },
-            });
-            return null;
+        .identifier => |i| blk: {
+            const e = sema.type_table.lookupIdentifier(i.value) orelse {
+                try sema.reportError(allocator, .{
+                    .span = g.callee.span,
+                    .kind = .{ .UndefinedIdentifier = .{ .identifier = i.value } },
+                });
+                return null;
+            };
+            module_id = sema.current_module.?.id;
+            break :blk e;
+        },
+        .member => |m| blk: {
+            switch (try sema.lookupModuleEntry(allocator, &m, m.object.span)) {
+                .failed => return null,
+                .not_module => {
+                    try sema.reportError(allocator, .{
+                        .span = m.object.span,
+                        .kind = .{ .NotGeneric = .{ .kind = null } },
+                    });
+                    return null;
+                },
+                .ok => |payload| {
+                    module_id = payload.module.id;
+                    break :blk payload.entry;
+                },
+            }
         },
         else => {
             try sema.reportError(allocator, .{
@@ -27,10 +63,7 @@ pub fn validateGenericInstExpr(
             return null;
         },
     };
-    // top-level fns are the only templates, so they're always in the current module
-    const module_id = sema.current_module.?.id;
 
-    // functionDecl() is only set for fns, so a variable lands here too
     const decl = lhs.functionDecl() orelse {
         try sema.reportError(allocator, .{
             .span = g.callee.span,

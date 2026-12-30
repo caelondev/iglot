@@ -107,9 +107,13 @@ pub fn run(ctx: *Context) !void {
     if (sema.errors > 0) return;
 
     for (modules) |m| {
-        const typed = try sema.checkBodies(allocator, m.*);
-        try typed_programs.append(allocator, typed);
+        try sema.checkBodies(allocator, m.*);
         try flushDiagnostics(writer, allocator, &dye, &sema, m);
+    }
+    if (sema.errors > 0) return;
+
+    for (modules) |m| {
+        try typed_programs.append(allocator, try sema.takeProgram(allocator, m.*));
     }
     if (sema.errors > 0) return;
     sema.deinit(allocator);
