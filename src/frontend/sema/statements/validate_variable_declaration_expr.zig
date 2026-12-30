@@ -109,7 +109,7 @@ fn declare(
         .span = v.span,
         .sem_type = sem_type,
         .mutability = mutability,
-        .init_expr = if (mutability == .constant and sem_type != .err) v.value else null,
+        .context = if (mutability == .constant and sem_type != .err) .{ .constant_init = v.value } else null,
     });
 }
 

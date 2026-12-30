@@ -1,9 +1,14 @@
 module main;
 
 fn main() void: {
-  print#({ add[int](10, 5) });
+  print#({ call_fib[wideint](fib[wideint], 10), '\n' });
 }
 
-fn add[T](a :: T, b :: T) T: {
-    return a + b;
+fn call_fib[T](callback :: fn (T) T, n :: T) T: {
+    return callback(n);
+}
+
+fn fib[T](n :: T) T: {
+  if n <= 1: return n;
+  return fib[T](n - 2) + fib[T](n - 1);
 }

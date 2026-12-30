@@ -20,6 +20,7 @@ const std = @import("std");
 const tt = @import("type_table.zig");
 const ast = @import("../parser/ast.zig");
 const typed_ast = @import("typed_ast.zig");
+const generics = @import("generics.zig");
 
 const Span = @import("../lexer/tokens.zig").Span;
 const TypeEntry = @import("type_table.zig").TypeEntry;
@@ -42,6 +43,7 @@ const validateBreakExpression = @import("expressions/validate_break_expr.zig").v
 const validateContinueExpression = @import("expressions/validate_continue_expr.zig").validateContinueExpression;
 const validateBlockExpression = @import("expressions/validate_block_expr.zig").validateBlockExpression;
 const validatePropExpression = @import("expressions/validate_prop_expr.zig").validatePropExpression;
+const validateGenericInstExpression = @import("expressions/validate_generic_inst.zig").validateGenericInstExpr;
 
 const validateFunctionDeclaration = @import("statements/validate_function_declaration.zig").validateFunctionDeclaration;
 const validateVariableDeclaration = @import("statements/validate_variable_declaration_expr.zig").validateVariableDeclaration;
@@ -129,6 +131,7 @@ pub const IglotSemanticAnalyzer = struct {
     diagnostics: std.ArrayList(IglotDiagnostic),
     global_order: std.ArrayList(OrderedGlobal),
     methods: std.StringHashMapUnmanaged(MethodInfo) = .empty,
+    generic_instances: std.StringHashMapUnmanaged(*generics.GenericInstance) = .empty,
 
     current_module: ?*ModuleScope,
     current_function_ctx: ?FunctionContext,
@@ -439,12 +442,47 @@ pub const IglotSemanticAnalyzer = struct {
 
                     return null;
                 }
-                
+
+                if (f.generics.len > 0) {
+                    for (f.generics, 0..) |g, i| {
+                        if (tt.builtin_type_map.has(g.value)) {
+                            try self.reportError(allocator, .{
+                                .span = g.span,
+                                .severity = .err,
+                                .kind = .{ .GenericShadowsBuiltin = .{ .name = g.value } },
+                            });
+                            return null;
+                        }
+
+                        for (f.generics[0..i]) |prev| {
+                            if (std.mem.eql(u8, prev.value, g.value)) {
+                                try self.reportError(allocator, .{
+                                    .span = g.span,
+                                    .severity = .err,
+                                    .kind = .{ .DuplicateGeneric = .{ .name = g.value } },
+                                });
+                                return null;
+                            }
+                        }
+                    }
+
+                    // a template has no signature until something instantiates it,
+                    // so it only carries its decl
+                    try self.type_table.declareIdentifier(allocator, f.identifier.value, .{
+                        .span = f.span,
+                        .sem_type = .err,
+                        .mutability = .function,
+                        .context = .{ .function_decl = f },
+                    });
+                    return;
+                }
+
                 const function_sem_type = try functionSemType(self, allocator, f) orelse return null;
                 try self.type_table.declareIdentifier(allocator, f.identifier.value, .{
                     .span = f.span,
                     .sem_type = function_sem_type,
                     .mutability = .function,
+                    .context = .{ .function_decl = f },
                 });
             },
             .struct_decl => |s| {
@@ -921,6 +959,21 @@ pub const IglotSemanticAnalyzer = struct {
                     return null;
                 };
 
+                if (ident_type.context) |c| {
+                    const decl = switch (c) {
+                        .function_decl => |f| f,
+                        else => unreachable,
+                    };
+
+                    if (decl.generics.len > 0) {
+                        try self.reportError(allocator, .{
+                            .span = i.span,
+                            .kind = .{ .GenericRequiresTypeArgs = .{ .name = decl.identifier.value } },
+                        });
+                        return null;
+                    }
+                }
+
                 const node = try allocator.create(typed_ast.TypedExpr);
                 node.* = .{
                     .span = span,
@@ -1011,7 +1064,7 @@ pub const IglotSemanticAnalyzer = struct {
 
                 break :blk node;
             },
-            .generic_inst => unreachable,
+            .generic_inst => |*g| try validateGenericInstExpression(self, allocator, g) orelse return null,
         };
     }
 
@@ -1316,7 +1369,11 @@ pub const IglotSemanticAnalyzer = struct {
                 if (decl.mutability != .constant)
                     return null;
 
-                return self.evalConstInt(decl.init_expr.?);
+                const ctx = switch (decl.context.?) {
+                    .constant_init => |exp| exp,
+                    else => unreachable,
+                };
+                return self.evalConstInt(ctx);
             },
             .binary => |b| blk: {
                 const l = try self.evalConstInt(b.left) orelse break :blk null;

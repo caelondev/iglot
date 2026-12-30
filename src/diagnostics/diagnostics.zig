@@ -147,7 +147,7 @@ pub const IglotDiagnostic = struct {
         GenericArgCountMismatch: struct { name: []const u8, expected: usize, found: usize },
         EmptyGenericParameters,
         EmptyTypeArguments,
-        NotAGenericFunction,
+        NotGeneric: struct { kind: ?SemaType },
         InvalidZeroInitType: struct { kind: SemaType },
         IllegalInnerStatement: struct { kind: []const u8 },
         InvalidImplTarget: struct { found: SemaType },
@@ -270,14 +270,18 @@ pub const IglotDiagnostic = struct {
                 .NotIterable => |n| try writer.print("cannot iterate over value of type \"{f}\"", .{n.sem_type}),
                 .DuplicateGeneric => |d| try writer.print("duplicate generic parameter \"{s}\"", .{d.name}),
                 .GenericShadowsBuiltin => |n| try writer.print("generic declaration shadows builtin type \"{s}\"", .{n.name}),
-                .GenericRequiresTypeArgs => |d| try writer.print("generic function \"{s}\" requires type arguments", .{d.name}),
-                .GenericArgCountMismatch => |d| try writer.print(
-                    "generic function \"{s}\" expects {d} type argument(s), found {d}",
-                    .{ d.name, d.expected, d.found },
-                ),
+                .GenericRequiresTypeArgs => |d| try writer.print("generic \"{s}\" requires type arguments", .{d.name}),
+                .GenericArgCountMismatch => |d| {
+                    const noun = if (d.expected == 1) "type argument" else "type arguments";
+                    if (d.found < d.expected) {
+                        try writer.print("\"{s}\" needs {d} {s} but got {d}", .{ d.name, d.expected, noun, d.found });
+                    } else {
+                        try writer.print("\"{s}\" takes {d} {s} but got {d}", .{ d.name, d.expected, noun, d.found });
+                    }
+                },
                 .EmptyGenericParameters => try writer.writeAll("expected at least one generic parameter, found empty brackets"),
                 .EmptyTypeArguments => try writer.writeAll("expected at least one type argument, found empty brackets"),
-                .NotAGenericFunction => try writer.writeAll("this is not a generic function, it takes no type arguments"),
+                .NotGeneric => |n| if (n.kind) |t| try writer.print("\"{f}\" type takes no type arguments", .{t}) else try writer.writeAll("this expression takes no type argument"),
                 .InvalidZeroInitType => |t| try writer.print("cannot zero-initialize array elements of type \"{f}\"", .{t.kind}),
                 .IllegalInnerStatement => |i| try writer.print("\"{s}\" statements must be top-level", .{i.kind}),
                 .InvalidImplTarget => |t| try writer.print("cannot implement methods on type \"{f}\"", .{t.found}),

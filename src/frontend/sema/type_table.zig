@@ -376,10 +376,24 @@ pub const TypeEntry = struct {
     is_builtin: bool = false,
     is_public: bool = false,
 
-    /// initializer expression for this symbol. only populated for constant
-    /// declarations, since those are the only ones with a compile-time value
-    /// evalConstInt can resolve. null for everything else (mutable, final, params, etc).
-    init_expr: ?*const ast.Expression = null,
+    /// the source a later pass may need to look back at. null for symbols that
+    /// have nothing to look back at (mutable vars, params, builtins)
+    context: ?Context = null,
+
+    pub const Context = union(enum) {
+        // used by fixed array size
+        constant_init: *const ast.Expression,
+        // used by instance declaration for checking
+        function_decl: *const ast.FunctionDeclarationStatement,
+    };
+
+    pub fn functionDecl(self: *const TypeEntry) ?*const ast.FunctionDeclarationStatement {
+        const c = self.context orelse return null;
+        return switch (c) {
+            .function_decl => |d| d,
+            .constant_init => null,
+        };
+    }
 };
 
 /// scoped symbol storage with two separate namespaces per scope:
