@@ -118,7 +118,15 @@
 (method_decl name: (identifier) @function.method)
 
 ; x.foo(...)
-(call callee: (member property: (identifier) @function.method.call))
+(call
+  callee: (member
+    property: (identifier) @function.method.call))
+
+; x.foo[T](...)
+(call
+  callee: (generic_inst
+    (member
+      property: (identifier) @function.method.call)))
 
 ; decls
 (function_decl
