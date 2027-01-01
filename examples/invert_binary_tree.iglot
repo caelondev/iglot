@@ -37,9 +37,9 @@ fn main() void: {
     },
   };
 
-  println#({ "tree:" });
+  print#({ "tree:", '\n' });
   tree_printer(root, 1, false);
-  println#({ "inverted:" });
+  print#({ "inverted:", '\n' });
   inverted ::= invert_tree(root);
   if inverted == null: return;
   tree_printer(inverted.?, 1, false);
@@ -59,9 +59,8 @@ fn invert_tree(root :: ?Node) ?Node: {
 }
 
 fn tree_printer(tree :: Node, depth :: int, bar :: bool) void: {
-  if depth == 1:
-    repeat_print(" ", depth);
-  println#({ tree.value });
+  if depth == 1: repeat_print(" ", depth);
+  print#({ tree.value, '\n' });
   if tree.left != null: {
     indent(depth, bar);
     print#({ "|- " });

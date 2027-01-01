@@ -5,7 +5,7 @@ fn main() void: {
     arr2 :: [7]int = { 90, 120, 150, 270, 520, 607, 1000 };
     merged :: [12]int = {};
     merge_list(arr1, arr2, merged);
-    println#(merged);
+    print#({ merged, '\n' });
 }
 
 fn merge_list(a :: [5]int, b :: [7]int, buffer :: [12]int) void: {

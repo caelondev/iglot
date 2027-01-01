@@ -23,9 +23,9 @@ fn main() void: {
     },
   };
 
-  println#({ "Original list:" });
+  print#({ "Original list:\n" });
   print_list(head);
-  println#({ "Reversed list:" });
+  print#({ "Reversed list:\n" });
   list ::= reverse_list(head);
   print_list(list);
 }
@@ -55,5 +55,5 @@ fn print_list(node :: ?Node) void: {
       if current != null: print#({ " -> " });
   }
 
-  println#({});
+  print#({ '\n' });
 }
